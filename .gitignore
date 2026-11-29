@@ -1,0 +1,36 @@
+# --- Nguồn đề thi & công cụ nhập (không deploy) ---
+raw_exams/
+scripts/
+__pycache__/
+*.py[cod]
+
+# --- File thừa không cần cho bản deploy ---
+images/*.png.jpeg
+images_unused/
+legacy/
+tools/
+
+# --- Tài liệu gốc / file tạm ---
+*.docx
+~$*
+*.tmp
+*.temp
+*.bak
+*.swp
+*.log
+
+# --- File rác hệ thống ---
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
+
+# --- Môi trường / editor ---
+.vercel/
+.env
+.env.*
+node_modules/
+.claude/settings.local.json

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MET-4 — Kiểm tra ảnh thẻ bài</title>
+<style>
+  :root { --bg:#0f1218; --panel:#181d26; --text:#e6e9ef; --muted:#8b93a5; --line:#2a3140; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:rgba(15,18,24,.95); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; }
+  h1 { font-size:18px; margin:0; }
+  .stats { display:flex; gap:14px; color:var(--muted); }
+  .stats b { color:var(--text); }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; margin-left:auto; }
+  .filters button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; font:inherit; }
+  .filters button.on { border-color:#7aa2ff; background:#22304d; }
+  input[type=search] { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; width:200px; }
+  main { padding:16px 20px 40px; }
+  h2 { font-size:15px; margin:24px 0 10px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-top:4px solid var(--c, #555); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; }
+  .card img { width:100%; aspect-ratio:697/1016; object-fit:cover; display:block; cursor:zoom-in; background:#000; }
+  .ph { aspect-ratio:697/1016; display:flex; align-items:center; justify-content:center; text-align:center; padding:12px; background:repeating-linear-gradient(45deg,#2a1717,#2a1717 10px,#331b1b 10px,#331b1b 20px); color:#ff8f8f; font-weight:600; }
+  .meta { padding:8px 10px; display:flex; flex-direction:column; gap:2px; }
+  .code { font-weight:700; font-variant-numeric:tabular-nums; }
+  .name { font-size:13px; }
+  .file { font:12px ui-monospace, Consolas, monospace; color:var(--muted); word-break:break-all; }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; background:#2a3140; color:var(--muted); margin-top:3px; align-self:flex-start; }
+  .tag.err { background:#4a1d1d; color:#ff9b9b; }
+  .hidden { display:none !important; }
+  #zoom { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:10; cursor:zoom-out; }
+  #zoom img { max-height:94vh; max-width:94vw; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MET-4 · Kiểm tra ảnh thẻ</h1>
+  <div class="stats" id="stats"></div>
+  <input type="search" id="q" placeholder="Tìm mã / tên / file…">
+  <div class="filters" id="filters"></div>
+</header>
+<main id="main"></main>
+<div id="zoom"><img alt=""></div>
+
+<script>
+const COLORS = { "Xanh lá":"#4caf50", "Vàng":"#e6c229", "Vàng (Hormone)":"#4fb3e8", "Đỏ":"#e5533d", "Tím":"#a25ce0", "Tế bào":"#7aa2ff", "Mặt lưng":"#b08a5a", "Extra":"#666" };
+
+const CELLS = [
+  ["M4-TB01","Tế bào Gan (Hepatocyte)","cell_gan.jpg"],
+  ["M4-TB02","Tế bào Cơ xương (Myocyte)","cell_co_xuong.jpg"],
+  ["M4-TB03","Tế bào Thần kinh (Neuron)","cell_than_kinh.jpg"],
+  ["M4-TB04","Tế bào Ung thư (Cancer Cell)","cell_ung_thu.jpg"],
+];
+
+// [Mã, Tên, File, Hệ màu, có ảnh?]
+const CARDS = [
+  ["M4-01","Glucose","card_glucose.jpg","Xanh lá",1],
+  ["M4-02","Hexokinase","card_hexokinase.jpg","Vàng",1],
+  ["M4-03","PFK-1","card_pfk1.jpg","Vàng",1],
+  ["M4-04","G6PD","card_g6pd.jpg","Vàng",1],
+  ["M4-05","Glycogen","card_glycogen.jpg","Xanh lá",1],
+  ["M4-06","Glycogen Phosphorylase","card_glycogen_phosphorylase.jpg","Vàng",1],
+  ["M4-07","ATP Synthase","card_atp_synthase.jpg","Vàng",1],
+  ["M4-08","Axit Béo / Triglycerid","card_axit_beo.jpg","Xanh lá",1],
+  ["M4-09","LPL - Lipoprotein Lipase","card_lpl.jpg","Vàng",1],
+  ["M4-10","HMG-CoA Reductase","card_hmg_coa_reductase.jpg","Vàng",0],
+  ["M4-11","CAT I","card_cat1.jpg","Vàng",1],
+  ["M4-12","Acetyl-CoA Carboxylase","card_acetyl_coa_carboxylase.jpg","Vàng",1],
+  ["M4-13","Squalene Synthase","card_squalene_synthase.jpg","Vàng",1],
+  ["M4-14","Phospholipase","card_phospholipase.jpg","Vàng",1],
+  ["M4-15","Fatty Acid Synthase","card_fatty_acid_synthase.jpg","Vàng",1],
+  ["M4-16","Glutamate","card_glutamate.jpg","Xanh lá",1],
+  ["M4-17","Chu trình Ure","card_chu_trinh_ure.jpg","Vàng",1],
+  ["M4-18","α-Keto Acid","card_alpha_keto_acid.jpg","Xanh lá",1],
+  ["M4-19","Pyruvate","card_pyruvate.jpg","Xanh lá",1],
+  ["M4-20","Albumin","card_albumin.jpg","Xanh lá",1],
+  ["M4-21","AST/ALT - Men Gan","card_ast_alt.jpg","Vàng",1],
+  ["M4-22","PRPP","card_prpp.jpg","Xanh lá",1],
+  ["M4-23","Xanthin Oxidase","card_xanthin_oxidase.jpg","Vàng",1],
+  ["M4-24","HGPRT","card_hgprt.jpg","Vàng",1],
+  ["M4-25","Helicase & DNA Polymerase","card_helicase_dna_polymerase.jpg","Vàng",1],
+  ["M4-26","DNA Ligase","card_dna_ligase.jpg","Vàng",1],
+  ["M4-27","Inosine","card_inosine.jpg","Xanh lá",1],
+  ["M4-28","RNA Mồi / Primer","card_rna_primer.jpg","Xanh lá",1],
+  ["M4-29","DNA Gyrase","card_dna_gyrase.jpg","Vàng",1],
+  ["M4-30","DNA Methylase","card_dna_methylase.jpg","Vàng",1],
+  ["M4-31","Adenosin deaminase - ADA","card_ada.jpg","Vàng",0],
+  ["M4-32","Insulin","card_insulin.jpg","Vàng (Hormone)",1],
+  ["M4-33","Glucagon","card_glucagon.jpg","Vàng (Hormone)",1],
+  ["M4-34","Cortisol","card_cortisol.jpg","Vàng (Hormone)",1],
+  ["M4-35","Ethanol / Cồn","card_ethanol.jpg","Đỏ",1],
+  ["M4-36","Mảng xơ vữa LDL","card_mang_xo_vua_ldl.jpg","Đỏ",1],
+  ["M4-37","Acid Uric","card_acid_uric.jpg","Đỏ",1],
+  ["M4-38","Amoniac / NH3","card_amoniac.jpg","Đỏ",1],
+  ["M4-39","ROS / Gốc Tự Do","card_ros.jpg","Đỏ",1],
+  ["M4-40","Malonyl-CoA","card_malonyl_coa.jpg","Đỏ",1],
+  ["M4-41","Bilirubin Tự do","card_bilirubin.jpg","Đỏ",1],
+  ["M4-42","Thể Ketone","card_the_ketone.jpg","Đỏ",1],
+  ["M4-43","Ion H+ / Acidosis","card_ion_h.jpg","Đỏ",1],
+  ["M4-44","Tích tụ Methylmalonyl-CoA","card_methylmalonyl_coa.jpg","Đỏ",1],
+  ["M4-45","Đề kháng Insulin","card_de_khang_insulin.jpg","Tím",1],
+  ["M4-46","Đột Biến Gen","card_dot_bien_gen.jpg","Tím",1],
+  ["M4-47","Hội chứng Lesch-Nyhan","card_lesch_nyhan.jpg","Tím",1],
+  ["M4-48","Thiếu Oxy Cục Bộ","card_thieu_oxy_cuc_bo.jpg","Tím",1],
+  ["M4-49","Nhiễm toan Ceton DKA","card_nhiem_toan_ceton_dka.jpg","Tím",1],
+  ["M4-50","Hội chứng SCID","card_scid.jpg","Tím",1],
+  ["M4-51","Bệnh Gout Cấp","card_gout_cap.jpg","Tím",1],
+];
+
+const BACK = [["—","Mặt lưng thẻ bài","card_back.jpg"]];
+
+const EXTRAS = [
+  ["—","HC Chuyển hóa (Boss)","extra_boss_hc_chuyen_hoa.jpg","Tím"],
+  ["—","Cơn bão Oxy hóa (Boss)","extra_boss_con_bao_oxy_hoa.jpg","Tím"],
+  ["—","Gan nhiễm mỡ không do rượu (Boss)","extra_boss_gan_nhiem_mo.jpg","Tím"],
+  ["—","Axit Amin","extra_axit_amin.jpg","Xanh lá"],
+  ["—","Nucleotide","extra_nucleotide.jpg","Xanh lá"],
+  ["—","Pentose-1-Phosphate","extra_pentose_1_phosphate.jpg","Xanh lá"],
+  ["—","Triglyceride","extra_triglyceride.jpg","Xanh lá"],
+  ["—","Nước","extra_nuoc.jpg","Xanh lá"],
+  ["—","Protease","extra_protease.jpg","Vàng"],
+  ["—","Lipase","extra_lipase.jpg","Vàng"],
+  ["—","DPD Enzyme","extra_dpd_enzyme.jpg","Vàng"],
+  ["—","Allopurinol","extra_allopurinol.jpg","Vàng"],
+  ["—","Axit Lactic","extra_axit_lactic.jpg","Đỏ"],
+  ["—","Gốc Tự Do (bản cũ của ROS?)","extra_goc_tu_do.jpg","Đỏ"],
+  ["—","Axit Béo (bản cũ)","extra_axit_beo_v1.jpg","Xanh lá"],
+  ["—","Acid Uric (bản cũ)","extra_acid_uric_v1.jpg","Đỏ"],
+  ["—","Amoniac (bản cũ)","extra_amoniac_v1.jpg","Đỏ"],
+  ["—","Thể Ketone (bản cũ)","extra_the_ketone_v1.jpg","Đỏ"],
+];
+
+const SECTIONS = [
+  { id:"cell",  title:"Chủng Tế Bào (Cell_Cards.csv.csv)", items: CELLS.map(c => ({code:c[0], name:c[1], file:c[2], color:"Tế bào", has:true})) },
+  { id:"main",  title:"Thẻ chính (Data_Export_CSV.csv)",  items: CARDS.map(c => ({code:c[0], name:c[1], file:c[2], color:c[3], has:!!c[4]})) },
+  { id:"back",  title:"Mặt lưng",                          items: BACK.map(c => ({code:c[0], name:c[1], file:c[2], color:"Mặt lưng", has:true})) },
+  { id:"extra", title:"Ảnh thừa — không có trong CSV",     items: EXTRAS.map(c => ({code:c[0], name:c[1], file:c[2], color:c[3], has:true, extra:true})) },
+];
+
+const main = document.getElementById("main");
+for (const s of SECTIONS) {
+  const h = document.createElement("h2"); h.textContent = `${s.title} · ${s.items.length}`; h.dataset.sec = s.id; main.append(h);
+  const g = document.createElement("div"); g.className = "grid"; g.dataset.sec = s.id; main.append(g);
+  for (const it of s.items) {
+    const el = document.createElement("div");
+    el.className = "card";
+    el.style.setProperty("--c", COLORS[it.color] || "#555");
+    el.dataset.color = it.color;
+    el.dataset.missing = it.has ? "0" : "1";
+    el.dataset.text = `${it.code} ${it.name} ${it.file}`.toLowerCase();
+    const media = it.has
+      ? `<img loading="lazy" src="images/${it.file}" alt="${it.name}">`
+      : `<div class="ph">CHƯA CÓ ẢNH<br>${it.file}</div>`;
+    el.innerHTML = `${media}<div class="meta"><span class="code">${it.code}</span><span class="name">${it.name}</span><span class="file">${it.file}</span>${it.extra ? '<span class="tag">không có trong CSV</span>' : ''}</div>`;
+    const img = el.querySelector("img");
+    if (img) img.onerror = () => { img.replaceWith(Object.assign(document.createElement("div"), {className:"ph", innerHTML:`KHÔNG TẢI ĐƯỢC<br>${it.file}`})); el.querySelector(".meta").insertAdjacentHTML("beforeend", '<span class="tag err">lỗi tải ảnh</span>'); };
+    g.append(el);
+  }
+}
+
+const mainCount = CARDS.length + CELLS.length;
+const matched = CARDS.filter(c => c[4]).length + CELLS.length;
+document.getElementById("stats").innerHTML =
+  `<span>Khớp: <b>${matched}/${mainCount}</b></span><span>Thiếu ảnh: <b>${mainCount - matched}</b></span><span>Ảnh thừa: <b>${EXTRAS.length}</b></span>`;
+
+const FILTERS = ["Tất cả","Tế bào","Xanh lá","Vàng","Vàng (Hormone)","Đỏ","Tím","Thiếu ảnh","Ảnh thừa"];
+let active = "Tất cả";
+const fbox = document.getElementById("filters");
+for (const f of FILTERS) {
+  const b = document.createElement("button"); b.textContent = f; if (f === active) b.className = "on";
+  b.onclick = () => { active = f; [...fbox.children].forEach(x => x.classList.toggle("on", x === b)); apply(); };
+  fbox.append(b);
+}
+const q = document.getElementById("q"); q.oninput = apply;
+function apply() {
+  const term = q.value.trim().toLowerCase();
+  document.querySelectorAll(".card").forEach(el => {
+    const sec = el.parentElement.dataset.sec;
+    let ok = active === "Tất cả"
+      || (active === "Thiếu ảnh" && el.dataset.missing === "1")
+      || (active === "Ảnh thừa" && sec === "extra")
+      || (active === el.dataset.color && sec !== "extra");
+    if (term && !el.dataset.text.includes(term)) ok = false;
+    el.classList.toggle("hidden", !ok);
+  });
+  document.querySelectorAll(".grid").forEach(g => {
+    const any = g.querySelector(".card:not(.hidden)");
+    g.classList.toggle("hidden", !any);
+    document.querySelector(`h2[data-sec="${g.dataset.sec}"]`).classList.toggle("hidden", !any);
+  });
+}
+
+const zoom = document.getElementById("zoom");
+main.addEventListener("click", e => { if (e.target.tagName === "IMG") { zoom.firstElementChild.src = e.target.src; zoom.style.display = "flex"; } });
+zoom.onclick = () => zoom.style.display = "none";
+</script>
+</body>
+</html>

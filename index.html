@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050b18">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MET-4">
+<style>.pwa-standalone #btn-fullscreen,.pwa-standalone [data-fullscreen]{display:none!important}</style>
+<script>/* PWA standalone → ẩn nút toàn màn hình (⛶) */
+(function () {
+  var mq = window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
+  function sync() { document.documentElement.classList.toggle('pwa-standalone', !!(mq && mq.matches) || window.navigator.standalone === true); }
+  sync();
+  if (mq) { if (mq.addEventListener) mq.addEventListener('change', sync); else if (mq.addListener) mq.addListener(sync); }
+})();</script>
+<title>MET-4 · Sảnh chờ</title>
+<meta name="description" content="MET-4 — Game thẻ bài giáo dục về chuyển hóa tế bào.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800&family=JetBrains+Mono:wght@500;700&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="css/lobby.css">
+<link rel="stylesheet" href="css/tutorial.css">
+</head>
+<body>
+
+<!-- ============ SVG ICON SPRITE (nét, kiểu Lucide) ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-atp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2b0"/><stop offset="1" stop-color="#ffb21e"/></linearGradient>
+    <linearGradient id="g-nad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0d9ff"/><stop offset=".5" stop-color="#b37bff"/><stop offset="1" stop-color="#5b2fd6"/></linearGradient>
+  </defs>
+  <symbol id="i-atp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="url(#g-atp)" stroke="#7a4b00" stroke-width="1.2"/><path d="M13 5.5 8 13h3.5l-.8 5.5L16 11h-3.6z" fill="#7a4b00"/></symbol>
+  <symbol id="i-nad" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="url(#g-nad)" stroke="#3a1b8f" stroke-width="1.2" stroke-linejoin="round"/><path d="M2 9h20M12 21 8 9l4-6 4 6z" fill="none" stroke="#3a1b8f" stroke-width="1" stroke-linejoin="round" opacity=".7"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-deck" viewBox="0 0 24 24"><rect x="8" y="2" width="13" height="17" rx="2"/><path d="M5 5.5 3.6 6a2 2 0 0 0-1.2 2.5l4 11.4a2 2 0 0 0 2.5 1.3L14 19.5"/><path d="M14.5 7.5l1.5 3 3-.5-2 2.5 1 3-3-1.5-2.5 2 .5-3-2.5-2 3-.5z" stroke-width="1.2"/></symbol>
+  <symbol id="i-shop" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-vs" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-guild" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-coat" viewBox="0 0 24 24"><path d="M9 2 4 5v17h6V9L9 2zM15 2l5 3v17h-6V9l1-7z"/><path d="M9 2h6M10 9l2 3 2-3M17 14h1.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></symbol>
+  <symbol id="i-quiz" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V3M4 4h13l-2.5 4.5L17 13H4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1zM12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2zM9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M12 8 9 3M12 8l3-5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 7h6M9 11h6"/></symbol>
+  <symbol id="i-benzene" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-linejoin="round"><polygon points="50,4 90,27 90,73 50,96 10,73 10,27" stroke-width="3"/><polygon points="50,14 81,32 81,68 50,86 19,68 19,32" stroke-width="1" stroke-dasharray="3 4" opacity=".7"/><circle cx="50" cy="50" r="24" stroke-width="1.5" opacity=".55"/></g><g fill="currentColor"><circle cx="50" cy="4" r="3"/><circle cx="90" cy="27" r="3"/><circle cx="90" cy="73" r="3"/><circle cx="50" cy="96" r="3"/><circle cx="10" cy="73" r="3"/><circle cx="10" cy="27" r="3"/></g></symbol>
+  <symbol id="i-dna" viewBox="0 0 24 24"><path d="M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/><path d="M8.5 5h7M8.5 19h7M10 9.5h4M10 14.5h4"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 2h6M10 2v7L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V2"/><path d="M7 15h10"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M19.4 14.6a2 2 0 1 0 0-3.2V7a1 1 0 0 0-1-1h-4.4a2 2 0 1 0-3.2 0H6.4a1 1 0 0 0-1 1v4.4a2 2 0 1 1 0 3.2V19a1 1 0 0 0 1 1h4.4a2 2 0 1 1 3.2 0h4.4a1 1 0 0 0 1-1z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M9 7h7M9 11h5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2a8 8 0 0 0-8 8c0 2.7 1.3 5 3.3 6.4V20a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1v-3.6A8 8 0 0 0 12 2z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M10 21v-3M14 21v-3"/></symbol>
+</svg>
+
+<!-- ============ NỀN ============ -->
+<div class="bg" aria-hidden="true">
+  <div class="bg-glow"></div>
+  <canvas class="lab-canvas" id="lab-bg"></canvas>
+  <div class="bg-scan"></div>
+</div>
+
+<!-- ============ SÂN KHẤU 1600×900 (co giãn khít màn hình ngang) ============ -->
+<main class="stage" id="stage" aria-label="Sảnh chờ MET-4">
+
+  <!-- Góc trên trái: Hồ sơ -->
+  <section class="profile glass" aria-label="Hồ sơ người chơi">
+    <div class="pf-avatar" id="pf-avatar"><img id="pf-avatar-img" alt=""></div>
+    <div class="pf-main">
+      <div class="pf-name-row">
+        <button class="pf-name" id="pf-name" type="button" aria-label="Đổi tên hiển thị" title="Bấm để đổi tên"><span id="pf-name-text"></span><svg class="ic"><use href="#i-edit"/></svg></button>
+        <input class="pf-name-input" id="pf-name-input" type="text" maxlength="20" aria-label="Tên hiển thị mới" hidden>
+        <button class="vip-badge" id="vip-badge" type="button" aria-label="Đặc quyền VIP"><span id="vip-text">VIP 0</span></button>
+      </div>
+      <span class="pf-title" id="pf-title" hidden></span>
+      <div class="pf-level-row">
+        <button class="lv-badge" id="lv-badge" type="button" aria-label="Cấp độ">
+          <span class="lv-label">CẤP</span><b id="lv-num">1</b>
+        </button>
+        <div class="exp">
+          <div class="exp-bar" role="progressbar" aria-label="Kinh nghiệm" id="exp-bar" aria-valuemin="0"><div class="exp-fill" id="exp-fill"></div></div>
+          <span class="exp-text mono" id="exp-text">0 / 100 EXP</span>
+        </div>
+        <span class="demo-chip" id="demo-chip" hidden>DEMO</span>
+      </div>
+    </div>
+  </section>
+  <button class="first-gift" id="first-gift" type="button" hidden>
+    <span class="fg-ic"><svg class="ic"><use href="#i-gift"/></svg></span>
+    <span class="fg-label" id="fg-label">Quà Nạp Đầu</span>
+  </button>
+
+  <!-- Logo -->
+  <header class="brand" aria-hidden="true">
+    <span class="brand-logo" data-text="MET-4">MET-4</span>
+    <span class="brand-sub">Chiến Tuyến Chuyển Hóa</span>
+  </header>
+
+  <!-- Góc trên phải: [Thanh hệ thống: Âm thanh · Toàn màn · Cài đặt · Hướng dẫn] + Tiền tệ (cùng 1 hàng flex, không chồng nhau) -->
+  <div class="hud-r">
+  <nav class="sysbar glass" aria-label="Hệ thống">
+    <div class="audio-slot" id="audio-slot"></div>
+    <button class="sys-btn" id="btn-fullscreen" type="button" aria-label="Toàn màn hình" title="Toàn màn hình"><svg class="ic"><use href="#i-expand"/></svg></button>
+    <button class="sys-btn" id="btn-settings" type="button" aria-label="Cài đặt & Sao lưu dữ liệu" title="Cài đặt & Sao lưu"><svg class="ic"><use href="#i-gear"/></svg></button>
+    <button class="sys-btn sys-help" id="btn-help" type="button" aria-label="Xem lại Hướng dẫn Tân thủ" title="Hướng dẫn"><span aria-hidden="true">?</span></button>
+  </nav>
+  <section class="wallet" aria-label="Tài sản">
+    <div class="coin glass" title="Xu ATP — dùng mua gói bài">
+      <svg class="coin-ic"><use href="#i-atp"/></svg>
+      <span class="sr-only">Xu ATP:</span><b class="mono" id="atp">0</b>
+    </div>
+    <div class="coin glass" title="Tinh thể NAD+ — đá quý hiếm">
+      <svg class="coin-ic"><use href="#i-nad"/></svg>
+      <span class="sr-only">Tinh thể NAD+:</span><b class="mono" id="nad">0</b>
+      <button class="coin-plus" id="btn-topup" type="button" aria-label="Nạp Tinh thể NAD+" title="Cửa hàng Nạp">+</button>
+    </div>
+  </section>
+  </div>
+  <!-- Dưới ví: Điểm danh (đứng riêng, cách xa cụm mô-đun Tiệm bài) -->
+  <nav class="utils" aria-label="Tiện ích">
+    <button class="util util-hot" id="btn-checkin" type="button">
+      <span class="util-ic"><svg class="ic"><use href="#i-calendar"/></svg></span>
+      <span class="util-label">Điểm danh</span>
+      <span class="dot" id="checkin-dot" hidden></span>
+    </button>
+  </nav>
+
+  <!-- Giữa-trái: Nhân vật -->
+  <section class="hero" id="hero" aria-label="Nhân vật đại diện">
+    <div class="hero-lamp"></div>
+    <div class="hero-aura"></div>
+    <div class="hero-pillar"></div>
+    <div class="hero-ring"><i></i><i></i><i></i></div>
+    <img class="hero-img" id="hero-img" alt="">
+  </section>
+
+  <!-- Góc dưới trái: Bảng tên + Đổi nhân vật -->
+  <section class="plate glass" aria-label="Chủng Tế Bào đang chọn">
+    <div class="plate-head">
+      <span class="plate-code mono" id="plate-code"></span>
+      <h1 class="plate-name" id="plate-name"></h1>
+    </div>
+    <div class="plate-stats">
+      <span class="stat hp"><svg class="ic"><use href="#i-heart"/></svg><b id="plate-hp"></b> HP</span>
+      <span class="stat ap"><svg class="ic"><use href="#i-bolt"/></svg><b id="plate-ap"></b> AP</span>
+    </div>
+    <p class="plate-passive"><b id="plate-passive-name"></b> <span id="plate-passive"></span></p>
+    <button class="btn btn-swap" id="btn-swap" type="button"><svg class="ic"><use href="#i-swap"/></svg> Đổi Nhân vật</button>
+  </section>
+
+  <!-- Giữa-phải: Mô-đun thiết bị phòng thí nghiệm -->
+  <nav class="lab" aria-label="Chức năng chính">
+    <button class="mod mod-deck" data-feature="deck" type="button">
+      <span class="mod-hud" aria-hidden="true"><span>DECK.SYS</span><span>LAB-01</span></span>
+      <span class="mod-ring" aria-hidden="true"><svg class="bz"><use href="#i-benzene"/></svg><svg class="ic"><use href="#i-deck"/></svg></span>
+      <span class="mod-body"><b class="mod-title">Bộ bài</b><small class="mod-sub" id="hex-deck-sub"></small></span>
+      <span class="mod-scan" aria-hidden="true"></span>
+    </button>
+    <button class="mod mod-shop" data-feature="shop" type="button">
+      <span class="mod-hud" aria-hidden="true"><span>BIO-SHOP</span><span>LAB-02</span></span>
+      <span class="mod-ring" aria-hidden="true"><svg class="bz"><use href="#i-benzene"/></svg><svg class="ic"><use href="#i-shop"/></svg></span>
+      <span class="mod-body"><b class="mod-title">Tiệm bài</b><small class="mod-sub">Thẻ hiếm · Enzyme · Hormone</small></span>
+      <span class="mod-scan" aria-hidden="true"></span>
+    </button>
+    <button class="mod mod-arena" data-feature="arena" type="button" id="hex-arena">
+      <span class="mod-hud" aria-hidden="true"><span id="arena-code">ARENA.LOCK</span><span>LAB-03 · REACTOR</span></span>
+      <span class="mod-ring" aria-hidden="true"><svg class="bz"><use href="#i-benzene"/></svg><span class="vs-mark">VS</span></span>
+      <span class="mod-body">
+        <b class="mod-title">Đấu trường</b>
+        <small class="mod-sub" id="arena-sub">Leo Rank 5 bậc · Tập Sự → Giáo Sư MET-4</small>
+        <span class="mod-lock" id="arena-lock"><svg class="ic"><use href="#i-lock"/></svg> Mở ở Cấp 3 / thắng Trạm 2</span>
+      </span>
+      <span class="mod-scan" aria-hidden="true"></span>
+    </button>
+    <button class="mod mod-quest" data-feature="quests" type="button" id="mod-quest">
+      <span class="mod-hud" aria-hidden="true"><span>QUEST.LOG</span><span>LAB-07</span></span>
+      <span class="mod-ring" aria-hidden="true"><svg class="bz"><use href="#i-benzene"/></svg><svg class="ic"><use href="#i-target"/></svg></span>
+      <span class="mod-body"><b class="mod-title">Nhiệm vụ</b><small class="mod-sub" id="quest-sub">0/5 hôm nay</small></span>
+      <span class="dot" id="quest-dot" hidden></span>
+      <span class="mod-scan" aria-hidden="true"></span>
+    </button>
+    <button class="mod mod-sm mod-box" data-feature="box" type="button" style="left:0">
+      <span class="mod-hud" aria-hidden="true"><span>GACHA.BOX</span><span>LAB-04</span></span>
+      <span class="mod-ring" aria-hidden="true"><svg class="bz"><use href="#i-benzene"/></svg><svg class="ic"><use href="#i-box"/></svg></span>
+      <span class="mod-body"><b class="mod-title">Hộp ma thuật</b><small class="mod-sub" id="box-sub">Kho Sinh Phẩm</small></span><span class="dot" id="box-dot" hidden></span>
+      <span class="mod-scan" aria-hidden="true"></span>
+    </button>
+    <button class="mod mod-sm is-locked" data-feature="guild" type="button" style="left:205px">
+      <span class="mod-hud" aria-hidden="true"><span>GUILD.NET</span><span>LAB-05</span></span>
+      <span class="mod-ring" aria-hidden="true"><svg class="bz"><use href="#i-benzene"/></svg><svg class="ic"><use href="#i-guild"/></svg></span>
+      <span class="mod-body"><b class="mod-title">Guild</b><span class="mod-lock"><svg class="ic"><use href="#i-lock"/></svg> V2.0</span></span>
+      <span class="mod-scan" aria-hidden="true"></span>
+    </button>
+    <button class="mod mod-sm is-locked" data-feature="fashion" type="button" style="left:410px">
+      <span class="mod-hud" aria-hidden="true"><span>SKIN.LAB</span><span>LAB-06</span></span>
+      <span class="mod-ring" aria-hidden="true"><svg class="bz"><use href="#i-benzene"/></svg><svg class="ic"><use href="#i-coat"/></svg></span>
+      <span class="mod-body"><b class="mod-title">Thời trang</b><span class="mod-lock"><svg class="ic"><use href="#i-lock"/></svg> V2.0</span></span>
+      <span class="mod-scan" aria-hidden="true"></span>
+    </button>
+  </nav>
+
+  <!-- Góc đáy phải: Chế độ chơi -->
+  <nav class="modes" aria-label="Chế độ chơi">
+    <button class="mode" data-feature="quiz" type="button"><svg class="ic"><use href="#i-quiz"/></svg><span>Bài tập</span><span class="dot" id="quiz-dot" hidden></span></button>
+    <button class="mode" data-feature="explore" type="button"><svg class="ic"><use href="#i-compass"/></svg><span>Thám hiểm</span></button>
+    <button class="mode mode-adventure" data-feature="adventure" type="button">
+      <span class="adv-glow" aria-hidden="true"></span>
+      <svg class="ic"><use href="#i-flag"/></svg>
+      <span class="adv-text"><b>PHIÊU LƯU</b><small id="adv-sub">Trạm 1 / 4</small></span>
+    </button>
+  </nav>
+</main>
+
+<!-- ============ MÀN HÌNH CHỨC NĂNG (toàn trang) ============ -->
+<section class="screen" id="screen" aria-labelledby="scr-title" hidden>
+  <header class="scr-head">
+    <button class="scr-back" id="scr-back" type="button" aria-label="Về Sảnh chờ"><svg class="ic"><use href="#i-back"/></svg><span>Sảnh</span></button>
+    <div class="scr-titles">
+      <span class="m-eyebrow" id="scr-eyebrow"></span>
+      <h2 id="scr-title"></h2>
+    </div>
+    <div class="scr-wallet" aria-label="Tài sản">
+      <span class="coin glass"><svg class="coin-ic"><use href="#i-atp"/></svg><span class="sr-only">Xu ATP:</span><b class="mono" id="scr-atp">0</b></span>
+      <span class="coin glass"><svg class="coin-ic"><use href="#i-nad"/></svg><span class="sr-only">Tinh thể NAD+:</span><b class="mono" id="scr-nad">0</b></span>
+    </div>
+  </header>
+  <div class="scr-body" id="scr-body"></div>
+</section>
+
+<!-- ============ MODAL CHUNG ============ -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-box glass" id="modal-box">
+    <button class="btn-icon modal-close" type="button" data-close aria-label="Đóng"><svg class="ic"><use href="#i-close"/></svg></button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="rotate-hint" id="rotate-hint" aria-hidden="true">
+  <svg class="ic"><use href="#i-swap"/></svg>
+  <p>Xoay ngang thiết bị để có trải nghiệm tốt nhất</p>
+</div>
+
+<script src="cards.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/lab-bg.js"></script>
+<script src="js/store.js"></script>
+<script src="js/content.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/scr-deck.js"></script>
+<script src="js/scr-shop.js"></script>
+<script src="js/scr-lab.js"></script>
+<script src="js/scr-codex.js"></script>
+<script src="js/scr-adventure.js"></script>
+<script src="js/scr-gacha.js"></script>
+<script src="js/scr-arena.js"></script>
+<script src="js/scr-quests.js"></script>
+<script src="js/pay.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/lobby.js"></script>
+</body>
+</html>
