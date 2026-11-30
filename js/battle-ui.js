@@ -17,6 +17,9 @@
   const aiLabel = s => (station && station.aiName) || (arena && arena.name) || s.cell.name;
   const foe = () => (pvp ? 'đối thủ' : 'AI'); // cách gọi bên nửa trên
   const SND = n => window.MET4Audio && window.MET4Audio.sfx(n);
+  /* Cloud Save: ép lưu ngay (kết thúc trận) / chờ lưu xong rồi mới rời trang (tối đa 4 giây, không chặn khi mất mạng). */
+  const cloudSave = ms => (window.MET4Cloud ? window.MET4Cloud.flush(ms) : Promise.resolve(true));
+  const leave = url => cloudSave(4000).then(() => { if (url) location.href = url; else location.reload(); });
 
   /* ---------- Sân khấu ---------- */
   const stage = $('#stage');
@@ -568,7 +571,7 @@
   $('#btn-active').addEventListener('click', () => act(() => B.useActive(G().p)));
   $('#btn-quit').addEventListener('click', () => {
     const g = G();
-    const back = () => { location.href = backURL(); };
+    const back = () => leave(backURL());
     if (!g || g.over) return back();
     const box = openModal(`<h3 id="m-title">Rời trận?</h3><p>${pvp ? 'Trận Đấu 2 Người sẽ bị hủy (trận giao hữu — không ảnh hưởng tiến độ).' : `Trận đấu hiện tại sẽ bị tính là thua và không nhận thưởng.${arena ? ` Đấu trường: <b>−${C.ARENA.lossPts} điểm Rank</b> và mất chuỗi thắng.` : ''}`}</p>
       <div class="m-actions"><button class="btn btn-ghost" data-autofocus id="q-no">Ở lại</button><button class="btn btn-danger" id="q-yes">Rời trận</button></div>`);
@@ -616,6 +619,7 @@
       extra = rankSummaryHTML(ar);
       out.text = sub;
       try { localStorage.setItem(RESULT_KEY, JSON.stringify(out)); } catch { /* bỏ qua */ }
+      cloudSave();
       return showResult(res, sub, chips, extra);
     }
     if (res.win) {
@@ -649,6 +653,7 @@
     }
     out.text = sub;
     try { localStorage.setItem(RESULT_KEY, JSON.stringify(out)); } catch { /* bỏ qua */ }
+    cloudSave(); // kết thúc trận → lưu đám mây ngay, không đợi debounce
     showResult(res, sub, chips, extra);
   };
   /* Kết quả Đấu 2 Người: trận giao hữu, không thưởng, không ghi Rank. */
@@ -665,8 +670,8 @@
         <p style="color:var(--text-3)">Trận giao hữu — không tính điểm Rank và không nhận thưởng.</p>
         <div class="m-actions"><button class="btn btn-ghost" id="r-back">Về Đấu trường</button><button class="btn btn-primary" id="r-again" data-autofocus>Tái đấu</button></div>
       </div>`);
-    box.querySelector('#r-back').addEventListener('click', () => { location.href = backURL(); });
-    box.querySelector('#r-again').addEventListener('click', () => location.reload());
+    box.querySelector('#r-back').addEventListener('click', () => leave(backURL()));
+    box.querySelector('#r-again').addEventListener('click', () => leave());
   }
   function showResult(res, sub, chips, extra) {
     document.body.classList.remove('critical');
@@ -680,9 +685,9 @@
         ${chips.length ? `<div class="rw">${chips.join('')}</div>` : ''}
         <div class="m-actions"><button class="btn btn-ghost" id="r-back">${station ? 'Về Bản đồ' : arena ? 'Về Đấu trường' : 'Về Sảnh'}</button><button class="btn btn-primary" id="r-again" data-autofocus>${arena ? 'Đấu tiếp' : 'Đấu lại'}</button></div>
       </div>`);
-    box.querySelector('#r-back').addEventListener('click', () => { location.href = backURL(); });
+    box.querySelector('#r-back').addEventListener('click', () => leave(backURL()));
     // Đấu trường: đối thủ đã được làm mới sau trận → "Đấu tiếp" gặp đối thủ mới cùng độ khó
-    box.querySelector('#r-again').addEventListener('click', () => location.reload());
+    box.querySelector('#r-again').addEventListener('click', () => leave());
   }
 
   /* ---------- Hướng dẫn Tân thủ · Giai đoạn 2 (Bàn đấu) ---------- */

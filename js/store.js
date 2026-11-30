@@ -18,6 +18,8 @@
   const DECK_NAME_MAX = 24;
   /* Khóa localStorage KHÔNG đưa vào Mã Lưu (dữ liệu tạm của 1 trận). */
   const TRANSIENT_KEYS = new Set(['met4.battle.last', 'met4.battle.config', 'met4.battle.pvp']);
+  /* met4.cloud.* = cờ đồng bộ của riêng máy này (chủ dữ liệu, mốc đã đồng bộ, chế độ Khách) — không đóng gói, không bị Nhập Mã Lưu xóa. */
+  const isLocalOnly = k => TRANSIENT_KEYS.has(k) || k.startsWith('met4.cloud.');
   const SAVE_PREFIX = 'MET4SAVE.';
 
   /* Bộ khởi đầu: 18 lá cơ bản (mã thẻ → số bản). Cũng là Bộ bài ra trận mặc định. */
@@ -230,17 +232,23 @@
   /* ---------- Sao lưu dữ liệu (Mã Lưu Base64, không cần server) ---------- */
   const b64enc = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); };
   const b64dec = s => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s), ch => ch.charCodeAt(0)));
-  function exportSave() {
-    save(); // ghi bản mới nhất trước khi đóng gói
+  /* Gói toàn bộ khóa met4.* (trừ dữ liệu tạm & cờ đồng bộ) thành { app, v, at, data:{khóa: chuỗi} }.
+     Dùng chung cho Mã Lưu và Cloud Save. Ghi hồ sơ xuống đĩa nhưng KHÔNG phát met4:change (tránh vòng lặp tự lưu). */
+  function snapshot() {
+    try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch { /* bỏ qua */ }
     const data = {};
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('met4.') && !TRANSIENT_KEYS.has(k)) data[k] = localStorage.getItem(k);
+        if (k && k.startsWith('met4.') && !isLocalOnly(k)) data[k] = localStorage.getItem(k);
       }
-    } catch { data[KEY] = JSON.stringify(profile); }
+    } catch { /* bỏ qua */ }
     if (!data[KEY]) data[KEY] = JSON.stringify(profile);
-    return SAVE_PREFIX + b64enc(JSON.stringify({ app: 'MET-4', v: 1, at: Date.now(), data }));
+    return { app: 'MET-4', v: 1, at: Date.now(), data };
+  }
+  function exportSave() {
+    save(); // ghi bản mới nhất trước khi đóng gói
+    return SAVE_PREFIX + b64enc(JSON.stringify(snapshot()));
   }
   /* Giải mã + kiểm tra Mã Lưu. Trả về { ok, error } hoặc { ok, pack, info:{name, level, cards, at} } — CHƯA ghi gì. */
   function parseSave(code) {
@@ -249,6 +257,10 @@
     let pack;
     try { pack = JSON.parse(b64dec(raw.startsWith(SAVE_PREFIX) ? raw.slice(SAVE_PREFIX.length) : raw)); }
     catch { return { ok: false, error: 'Mã Lưu không hợp lệ — không giải mã được Base64/JSON. Hãy sao chép lại trọn vẹn mã.' }; }
+    return parsePack(pack);
+  }
+  /* Kiểm tra 1 gói dữ liệu (đã giải mã) — dùng cho cả Mã Lưu lẫn save_data trên đám mây. */
+  function parsePack(pack) {
     if (!pack || pack.app !== 'MET-4' || !pack.data || typeof pack.data !== 'object') return { ok: false, error: 'Đây không phải Mã Lưu của MET-4.' };
     let prof;
     try { prof = JSON.parse(pack.data[KEY]); } catch { prof = null; }
@@ -259,15 +271,17 @@
     return { ok: true, pack, info: { name: s.name, level: s.level, cards: Object.values(s.owned).reduce((a, b) => a + b, 0), cleared: s.cleared.length, at: Number(pack.at) || 0 } };
   }
   /* Ghi đè dữ liệu bằng Mã Lưu đã kiểm tra. Người gọi tự tải lại trang. */
-  function importSave(code) {
-    const r = parseSave(code);
+  function importSave(code) { return applyPack(parseSave(code)); }
+  /* Ghi đè bằng gói save_data tải từ đám mây. Người gọi tự tải lại trang. */
+  function importPack(pack) { return applyPack(parsePack(pack)); }
+  function applyPack(r) {
     if (!r.ok) return r;
     try {
       const old = [];
-      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('met4.')) old.push(k); }
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('met4.') && !k.startsWith('met4.cloud.')) old.push(k); }
       old.forEach(k => localStorage.removeItem(k));
       const prof = sanitize(JSON.parse(r.pack.data[KEY]));
-      for (const [k, v] of Object.entries(r.pack.data)) if (k !== KEY && !TRANSIENT_KEYS.has(k)) localStorage.setItem(k, v);
+      for (const [k, v] of Object.entries(r.pack.data)) if (k !== KEY && !isLocalOnly(k)) localStorage.setItem(k, v);
       localStorage.setItem(KEY, JSON.stringify(prof));
       profile = prof;
     } catch { return { ok: false, error: 'Trình duyệt không cho ghi dữ liệu (bộ nhớ đầy hoặc chế độ riêng tư).' }; }
@@ -831,6 +845,8 @@
     setTitle(t) { if (!t || profile.titles.includes(t)) { profile.title = t || ''; save(); } },
     /* ---------- Sao lưu ---------- */
     exportSave, parseSave, importSave,
+    /* ---------- Cloud Save (js/cloud.js) ---------- */
+    snapshot, parsePack, importPack,
     reset() {
       try { localStorage.removeItem(DEMO_BACKUP_KEY); } catch { /* bỏ qua */ }
       profile = defaults();

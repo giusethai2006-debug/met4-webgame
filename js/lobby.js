@@ -121,6 +121,98 @@
 
   window.addEventListener('met4:change', render);
 
+  /* ---------- Tài khoản & Lưu đám mây (js/cloud.js) ---------- */
+  const CL = window.MET4Cloud;
+  const CLOUD_TEXT = { pending: 'Có thay đổi — sẽ tự lưu sau vài giây', syncing: 'Đang lưu lên đám mây…', synced: 'Đã lưu lên đám mây', error: 'Chưa lưu được', offline: 'Ngoại tuyến — đang lưu trên máy này' };
+  const ICON_CLOUD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H7a5 5 0 1 1 1.1-9.9A6 6 0 0 1 19.6 11 4 4 0 0 1 17.5 19z"/></svg>';
+  function renderAccount() {
+    const b = $('#pf-acct'), name = $('#pf-acct-name');
+    const st = CL ? CL.state() : 'off', signed = !!(CL && CL.signedIn());
+    b.dataset.state = st;
+    b.classList.toggle('is-guest', !signed && !!(CL && CL.available()));
+    b.classList.toggle('is-off', !signed && !(CL && CL.available()));
+    b.querySelector('.acct-dot') && b.querySelector('.acct-dot').remove();
+    if (signed) {
+      name.textContent = CL.username();
+      b.insertAdjacentHTML('beforeend', '<i class="acct-dot" aria-hidden="true"></i>');
+      b.setAttribute('aria-label', `Tài khoản ${CL.username()} — ${CLOUD_TEXT[st] || ''}`);
+      b.title = CLOUD_TEXT[st] || '';
+    } else if (CL && CL.available()) {
+      name.textContent = 'Khách · Lưu đám mây';
+      b.setAttribute('aria-label', 'Đang chơi Khách — Đăng nhập hoặc tạo tài khoản để lưu đám mây');
+      b.title = 'Tiến trình Khách chỉ lưu trên máy này';
+    } else {
+      name.textContent = 'Khách · Ngoại tuyến';
+      b.setAttribute('aria-label', 'Chơi ngoại tuyến — không kết nối được máy chủ đám mây');
+      b.title = '';
+    }
+    const live = document.getElementById('acct-live');
+    if (live) {
+      live.className = 'acct-status ' + (st === 'error' || st === 'offline' ? 'bad' : st === 'synced' ? 'ok' : '');
+      live.textContent = (CLOUD_TEXT[st] || '') + (CL && CL.error() ? ` · ${CL.error()}` : '');
+    }
+  }
+  window.addEventListener('met4:cloud', renderAccount);
+
+  /* Thẻ thông tin tài khoản dùng chung (hộp Tài khoản + Cài đặt). */
+  function accountHTML() {
+    if (CL && CL.signedIn()) return `
+      <div class="acct-card"><span class="acct-ic">${ICON_CLOUD}</span><div><small>Tên đăng nhập</small><b>${esc(CL.username())}</b>
+        <small id="acct-live" class="acct-status" role="status"></small></div></div>
+      <p class="set-note">${icon('i-info')}<span>Tiến trình tự động lưu lên đám mây vài giây sau mỗi thay đổi và ngay khi kết thúc trận. Đăng nhập trên máy khác để chơi tiếp đúng chỗ.</span></p>
+      <div class="set-btns"><button class="btn btn-ghost" id="acct-sync">${icon('i-swap')} Lưu ngay</button><button class="btn btn-danger" id="acct-out">Đăng xuất</button></div>`;
+    if (CL && CL.available()) return `
+      <div class="acct-card"><span class="acct-ic">${ICON_CLOUD}</span><div><small>Đang chơi</small><b>Khách</b><small>Tiến trình chỉ lưu trên trình duyệt này.</small></div></div>
+      <p class="set-note">${icon('i-info')}<span>Tạo tài khoản (chỉ cần tên đăng nhập + mật khẩu) để lưu tiến trình lên đám mây và chơi tiếp trên máy khác — tiến trình hiện tại được giữ nguyên.</span></p>
+      <div class="set-btns"><button class="btn btn-ghost" id="acct-out">Thoát chế độ Khách</button><button class="btn btn-gold" id="acct-in">${icon('i-rocket')} Đăng nhập / Lưu đám mây</button></div>`;
+    return `<p class="set-note">${icon('i-info')}<span>Không kết nối được máy chủ đám mây — tiến trình đang lưu trên máy này. Kiểm tra mạng rồi tải lại trang để đăng nhập.</span></p>`;
+  }
+  function bindAccount(box) {
+    renderAccount();
+    const sync = box.querySelector('#acct-sync'), out = box.querySelector('#acct-out'), inBtn = box.querySelector('#acct-in');
+    if (sync) sync.addEventListener('click', async () => {
+      sync.disabled = true;
+      const ok = await CL.flush(15000);
+      sync.disabled = false;
+      toast(ok ? 'Đã lưu tiến trình lên đám mây' : `Chưa lưu được: ${CL.error() || 'hết thời gian chờ'}`);
+    });
+    if (inBtn) inBtn.addEventListener('click', () => { closeModal(); CL.openAuth({ mode: 'upgrade' }).then(ok => { if (ok) toast(`Đã đăng nhập: ${CL.username()} — tiến trình được lưu đám mây`); }); });
+    if (out) out.addEventListener('click', () => openLogoutConfirm());
+  }
+  function openAccount() {
+    if (CL && CL.available() && !CL.signedIn()) { CL.openAuth({ mode: 'upgrade' }).then(ok => { if (ok) toast(`Đã đăng nhập: ${CL.username()} — tiến trình được lưu đám mây`); }); return; }
+    const box = openModal(`
+      <span class="m-eyebrow">${icon('i-gear')} Hồ sơ</span>
+      <h2 class="m-title" id="modal-title">Tài khoản &amp; Lưu đám mây</h2>
+      ${accountHTML()}
+      <div class="m-actions"><button class="btn btn-primary" data-close data-autofocus>Đóng</button></div>`);
+    bindAccount(box);
+  }
+  /* Đăng xuất (hoặc thoát Khách): ép lưu → xóa dữ liệu phiên trên máy → về màn hình đăng nhập. */
+  function openLogoutConfirm() {
+    const signed = CL.signedIn();
+    const box = openModal(`
+      <span class="m-eyebrow">${icon('i-lock')} ${signed ? 'Đăng xuất' : 'Chế độ Khách'}</span>
+      <h2 class="m-title" id="modal-title">${signed ? `Đăng xuất khỏi “${esc(CL.username())}”?` : 'Thoát chế độ Khách?'}</h2>
+      <p class="m-desc">${signed
+        ? 'Tiến trình sẽ được lưu lên đám mây lần cuối, sau đó dữ liệu trên máy này được xóa sạch và quay về màn hình đăng nhập.'
+        : '<b>Tiến trình Khách chưa được lưu đám mây sẽ bị xóa vĩnh viễn.</b> Muốn giữ lại, hãy chọn “Đăng nhập / Lưu đám mây” và tạo tài khoản trước.'}</p>
+      <p class="set-msg bad" id="lo-msg" role="alert"></p>
+      <div class="m-actions"><button class="btn btn-ghost" data-close data-autofocus>Hủy</button><button class="btn btn-danger" id="lo-yes">${signed ? 'Lưu &amp; Đăng xuất' : 'Xóa &amp; Thoát'}</button></div>`);
+    const yes = box.querySelector('#lo-yes'), msg = box.querySelector('#lo-msg');
+    let force = !signed;
+    yes.addEventListener('click', async () => {
+      yes.disabled = true; yes.textContent = signed ? 'Đang lưu lần cuối…' : 'Đang thoát…';
+      const r = await CL.logout({ force });
+      if (r.ok) return;
+      // Không lưu được (mất mạng…) → cho chọn: thử lại hoặc vẫn đăng xuất (mất thay đổi chưa đồng bộ)
+      force = true; yes.disabled = false; yes.textContent = 'Vẫn đăng xuất (mất thay đổi chưa lưu)';
+      msg.textContent = `${r.error} Kiểm tra mạng rồi bấm Hủy để thử lại sau.`;
+    });
+  }
+  $('#pf-acct').addEventListener('click', openAccount);
+  renderAccount();
+
   /* ---------- Đổi tên trực tiếp ---------- */
   const nameBtn = $('#pf-name'), nameInput = $('#pf-name-input');
   let editing = false;
@@ -303,7 +395,11 @@
       <span class="m-eyebrow">${icon('i-gear')} Hệ thống</span>
       <h2 class="m-title" id="modal-title">Cài đặt &amp; Sao lưu</h2>
       <div class="set-row"><p><b>Bộ sưu tập</b>${S.ownedUnique()}/${D.cards.length} loại thẻ · ${S.ownedTotal()} lá · Cấp ${p.level} · Đã thắng ${p.cleared.length}/${S.STATION_COUNT} Trạm</p></div>
-      <p class="set-note">${icon('i-info')}<span>Tiến độ chỉ lưu trên trình duyệt này (localStorage). Dùng <b>Mã Lưu</b> để chuyển sang máy khác hoặc phòng khi xóa dữ liệu trình duyệt.</span></p>
+      <section class="set-block" aria-labelledby="set-acct-h">
+        <h3 id="set-acct-h">${icon('i-lock')} Tài khoản &amp; Lưu đám mây</h3>
+        ${accountHTML()}
+      </section>
+      <p class="set-note">${icon('i-info')}<span>${CL && CL.signedIn() ? 'Mã Lưu bên dưới là bản sao lưu ngoại tuyến bổ sung.' : 'Tiến độ đang lưu trên trình duyệt này (localStorage). Dùng <b>Mã Lưu</b> để chuyển sang máy khác hoặc phòng khi xóa dữ liệu trình duyệt.'}</span></p>
 
       <section class="set-block" aria-labelledby="set-exp-h">
         <h3 id="set-exp-h">${icon('i-rocket')} Xuất Mã Lưu</h3>
@@ -327,6 +423,7 @@
       </section>
       <div class="m-actions"><button class="btn btn-primary" data-close data-autofocus>Đóng</button></div>`, { size: 'mid' });
 
+    bindAccount(box);
     // Xuất
     const exp = box.querySelector('#set-exp'), copy = box.querySelector('#set-copy');
     box.querySelector('#set-gen').addEventListener('click', () => {
@@ -471,13 +568,16 @@
 
   render();
 
-  /* Mở thẳng màn hình qua hash (vd. quay về từ trận đấu: index.html#adventure). */
-  const ROUTES = { '#adventure': 'adventure', '#deck': 'deck', '#shop': 'shop', '#lab': 'lab', '#codex': 'codex', '#gacha': 'gacha', '#quests': 'quests' };
-  const route = ROUTES[location.hash];
-  if (route) SCR[route]();
-  else if (location.hash === '#arena') openArena();
-  else if (location.hash === '#arena-pvp') { if (S.arenaUnlocked()) SCR.arena({ tab: 'pvp' }); else SCR.pvp(); }
-  else if (location.hash === '#pvp') SCR.pvp();
-  /* Lần đầu vào game: tự chạy Hướng dẫn Tân thủ (chờ sân khấu & ảnh nhân vật ổn định). */
-  else if (!S.tutorialDone('tutorialLobbyDone')) setTimeout(() => { if (!currentScreen()) runTutorial(); }, 900);
+  /* Chờ màn Đăng nhập (nếu có) xong rồi mới mở hash / chạy Hướng dẫn — tránh đè lên lớp đăng nhập. */
+  (CL ? CL.ready : Promise.resolve()).then(() => {
+    /* Mở thẳng màn hình qua hash (vd. quay về từ trận đấu: index.html#adventure). */
+    const ROUTES = { '#adventure': 'adventure', '#deck': 'deck', '#shop': 'shop', '#lab': 'lab', '#codex': 'codex', '#gacha': 'gacha', '#quests': 'quests' };
+    const route = ROUTES[location.hash];
+    if (route) SCR[route]();
+    else if (location.hash === '#arena') openArena();
+    else if (location.hash === '#arena-pvp') { if (S.arenaUnlocked()) SCR.arena({ tab: 'pvp' }); else SCR.pvp(); }
+    else if (location.hash === '#pvp') SCR.pvp();
+    /* Lần đầu vào game: tự chạy Hướng dẫn Tân thủ (chờ sân khấu & ảnh nhân vật ổn định). */
+    else if (!S.tutorialDone('tutorialLobbyDone')) setTimeout(() => { if (!currentScreen()) runTutorial(); }, 900);
+  });
 })();
