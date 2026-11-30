@@ -9,6 +9,8 @@
   /* ---------- Co giãn sân khấu 1600×900 ---------- */
   const stage = $('#stage');
   function fitStage() {
+    // Đang pinch-zoom (iOS Safari đổi innerWidth theo mức zoom) → giữ nguyên tỷ lệ, không co sân khấu lại
+    if (window.visualViewport && visualViewport.scale > 1.01) return;
     const s = Math.min(innerWidth / 1600, innerHeight / 900);
     stage.style.setProperty('--s', s.toFixed(4));
   }

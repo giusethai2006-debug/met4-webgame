@@ -10,8 +10,13 @@
   'use strict';
   const KEY = 'met4.audio';
   const FILES = { lobby: 'audio/bgm_lobby.mp3', battle: 'audio/bgm_battle.mp3', victory: 'audio/bgm_victory.mp3' };
-  const st = { muted: false, vol: 0.5 };
-  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* mặc định */ }
+  const st = { muted: false, vol: 0.8, v: 2 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // Bản cũ mặc định 0.5 (người chơi phản hồi nhỏ) → ai chưa từng chỉnh thì nâng lên mặc định mới 1 lần
+    if (saved.v !== 2) { if (saved.vol === 0.5 || saved.vol == null) saved.vol = 0.8; saved.v = 2; }
+    Object.assign(st, saved);
+  } catch { /* mặc định */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* bỏ qua */ } };
   const level = () => (st.muted ? 0 : st.vol);
 
@@ -25,11 +30,22 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
+    /* Chuỗi tổng: master → cắt siêu trầm → nén "keo" → bù gain (to hơn rõ rệt) → limiter → soft-clip tanh → loa.
+       Loa điện thoại không phát được < ~80 Hz, để nguyên siêu trầm chỉ gây rè; limiter + tanh bảo đảm không vỡ tiếng. */
     master = ctx.createGain();
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55; hp.Q.value = 0.7;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
-    master.connect(comp); comp.connect(ctx.destination);
-    music = ctx.createGain(); music.gain.value = 0.55; music.connect(master);
+    comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.22;
+    const makeup = ctx.createGain(); makeup.gain.value = 1.9;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.12;
+    const clip = ctx.createWaveShaper();
+    const curve = new Float32Array(2048);
+    for (let i = 0; i < curve.length; i++) { const x = (i / (curve.length - 1)) * 2 - 1; curve[i] = Math.tanh(1.3 * x) / Math.tanh(1.3) * 0.94; }
+    clip.curve = curve; clip.oversample = '2x';
+    master.connect(hp); hp.connect(comp); comp.connect(makeup); makeup.connect(limiter); limiter.connect(clip); clip.connect(ctx.destination);
+    // Cân bằng: nhạc nền nổi rõ (0.95) nhưng SFX vẫn đè lên được ở khoảnh khắc quan trọng (0.8)
+    music = ctx.createGain(); music.gain.value = 0.95; music.connect(master);
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
     // Vang (delay phản hồi + lọc thấp) — dùng chung cho nhạc & SFX
     echo = ctx.createDelay(1); echo.delayTime.value = 0.32;
@@ -44,7 +60,7 @@
   }
   function applyVol() {
     if (ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
-    if (mp3) mp3.volume = Math.min(1, level() * 0.9);
+    if (mp3) mp3.volume = Math.min(1, level());
   }
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   /* Một nốt: dạng sóng + bao hình; lọc thấp tùy chọn (lp, lpTo = quét bộ lọc, q = cộng hưởng). */
@@ -307,7 +323,7 @@
     if (mp3Ok[name] === false) return startSynth(name);
     const a = new Audio(FILES[name]);
     a.loop = name !== 'victory';
-    a.volume = Math.min(1, level() * 0.9);
+    a.volume = Math.min(1, level());
     mp3 = a;
     const fallback = () => { if (mp3 !== a) return; mp3Ok[name] = false; mp3 = null; startSynth(name); };
     a.addEventListener('error', fallback, { once: true });

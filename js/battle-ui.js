@@ -20,7 +20,8 @@
 
   /* ---------- Sân khấu ---------- */
   const stage = $('#stage');
-  const fit = () => stage.style.setProperty('--s', Math.min(innerWidth / 1600, innerHeight / 900).toFixed(4));
+  // Đang pinch-zoom (iOS Safari đổi innerWidth theo mức zoom) → giữ nguyên tỷ lệ, không co sân khấu lại
+  const fit = () => (window.visualViewport && visualViewport.scale > 1.01) || stage.style.setProperty('--s', Math.min(innerWidth / 1600, innerHeight / 900).toFixed(4));
   addEventListener('resize', fit);
   addEventListener('orientationchange', () => setTimeout(fit, 250)); // iPad/iOS cập nhật kích thước trễ sau khi xoay
   fit();
@@ -289,7 +290,7 @@
   function shieldsHTML(s) {
     const me = s === G().p;
     const sh = s.shields.map(x => `<button class="mini shield ${x.guard ? 'guard' : ''}" data-zoom="sh:${s.key}:${x.uid}" aria-label="${esc(x.label)}, độ bền ${x.dur}">
-        ${cardImg(x.card.def)}<span class="zone">${B.ZONE_NAME[x.zone]}</span>
+        ${cardImg(x.card.def)}<span class="zone">${B.ZONE_NAME[x.zone]}</span><span class="mini-name" aria-hidden="true">${esc(x.card.def.name)}</span>
         <span class="tags">${x.antiox ? '<i class="ax">AOX</i>' : ''}${x.guard ? '<i>BẢO</i>' : ''}</span>
         <span class="badge">${icon('i-shield')}${x.dur}</span></button>`).join('');
     const tr = s.traps.map((t, i) => `<button class="mini trap" data-zoom="${me ? `card:${t.card.code}` : 'trap'}" aria-label="${me ? `Bẫy ${esc(t.card.def.name)}` : `Bẫy úp của ${foe()}`}">
@@ -303,7 +304,7 @@
       <div class="row-cards">${s.toxins.map(t => {
         const pay = me && t.fee && g.turn === g.p && !uiBusy && s.ap >= t.fee;
         return `<button class="mini tox ${pay ? 'payable' : ''}" data-zoom="tox:${s.key}:${t.uid}" ${me ? `data-tox="${t.uid}"` : ''} aria-label="${esc(t.card.def.name)}: ${esc(B.toxRule(t))} ${esc(B.toxLife(t))}">
-          ${cardImg(t.card.def)}<span class="badge">${t.fee ? `Gỡ ${t.fee} AP` : t.ttl != null ? `${t.ttl} lượt` : '∞'}</span></button>`;
+          ${cardImg(t.card.def)}<span class="mini-name" aria-hidden="true">${esc(t.card.def.name)}</span><span class="badge">${t.fee ? `Gỡ ${t.fee} AP` : t.ttl != null ? `${t.ttl} lượt` : '∞'}</span></button>`;
       }).join('') || '<span class="empty">Sạch độc</span>'}</div>`;
   }
   function pilesHTML(s) {
@@ -333,11 +334,16 @@
     const hn = g.p.hand.length, mid = (hn - 1) / 2;
     $('#hand-p').innerHTML = g.p.hand.map((c, i) => {
       const cost = B.costOf(g.p, c), why = B.playBlock(g.p, c), ok = myTurn && !why, kc = counters.has(c.code);
-      const cls = ['hc', ok ? 'ok' : 'no', B.isAttack(c.def) ? 'red' : '', c.fresh ? 'enter' : '', kc ? 'kc' : ''].join(' ');
+      const red = B.isAttack(c.def), rr = red && B.RED[c.code];
+      const cls = ['hc', ok ? 'ok' : 'no', red ? 'red' : '', c.fresh ? 'enter' : '', kc ? 'kc' : ''].join(' ');
       c.fresh = false;
+      // Chỉ số tấn công đọc nhanh cho thẻ Đỏ (cùng công thức với khung soi bài)
+      const atk = rr ? (rr.ros ? 'Phá 2 Khiên' : `${B.redDmg(c.code, g.a)} ST${rr.pierce ? ' xuyên' : ''}`) : '';
       return `<button class="${cls}" data-hand="${c.uid}" data-zoom="hand:${c.uid}" style="--r:${(i - mid) * 3}deg;margin-top:${Math.abs(i - mid) * 7}px"
-        aria-label="${esc(c.def.name)}, ${cost} AP${kc ? `, khắc chế Boss ${esc(nextName)}` : ''}${why && myTurn ? ', ' + esc(why) : ''}">
-        <span class="cost ${cost > c.def.ap ? 'up' : cost < c.def.ap ? 'down' : ''}">${cost}</span>${cardImg(c.def)}${kc ? `<span class="kc-badge" title="Giữ trên tay khi Boss giáng đòn để hóa giải ${esc(nextName)}">${icon('i-shield')}KHẮC CHẾ BOSS</span>` : ''}</button>`;
+        aria-label="${esc(c.def.name)}, ${cost} AP${atk ? ', ' + esc(atk) : ''}${kc ? `, khắc chế Boss ${esc(nextName)}` : ''}${why && myTurn ? ', ' + esc(why) : ''}. Bấm giữ hoặc phím I để xem chi tiết">
+        <span class="cost ${cost > c.def.ap ? 'up' : cost < c.def.ap ? 'down' : ''}">${cost}</span>${cardImg(c.def)}
+        <span class="hc-name" aria-hidden="true">${esc(c.def.name)}</span>${atk ? `<span class="hc-atk" aria-hidden="true">${icon('i-skull')}${esc(atk)}</span>` : ''}
+        <span class="hc-zoom" data-detail="hand:${c.uid}" aria-hidden="true" title="Xem chi tiết lá bài"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg></span>${kc ? `<span class="kc-badge" title="Giữ trên tay khi Boss giáng đòn để hóa giải ${esc(nextName)}">${icon('i-shield')}KHẮC CHẾ BOSS</span>` : ''}</button>`;
     }).join('');
 
     // Nguy kịch: HP người chơi ≤ 30% → viền đỏ đập theo nhịp tim + nhịp tim trong nhạc
@@ -419,20 +425,67 @@
     zoom.classList.add('show');
   }
   function hideZoom() { zoom.classList.remove('show'); zoomKey = null; }
+
+  /* Khung xem chi tiết cỡ lớn (modal, chữ to, ở lại tới khi bấm Đóng) — mở bằng: bấm giữ, nút kính lúp trên lá,
+     nút "Chi tiết" trong popover, chuột phải, hoặc phím I khi đang chọn lá. Chỉ XEM, không đánh bài nếu không bấm nút đánh. */
+  let detailOpen = false;
+  function openDetail(key) {
+    const html = zoomHTML(key); if (!html) return false;
+    // Đang có hộp thoại của engine (bỏ bài, chọn mục tiêu…) → không thay nó (sẽ làm mất câu trả lời), chỉ soi nhanh
+    if (!modal.hidden && !detailOpen) return false;
+    hideZoom(); hidePop();
+    const g = G(), [k, a] = key.split(':');
+    const c = k === 'hand' ? g.p.hand.find(x => x.uid === +a) : null;
+    const canPlay = c && g.turn === g.p && !uiBusy && !g.over && !B.playBlock(g.p, c);
+    const red = c && B.isAttack(c.def);
+    const box = openModal(`<div class="cd"><div class="cd-body">${html.replace('<h4>', '<h4 id="m-title">')}</div></div>
+      <div class="m-actions"><button class="btn btn-ghost" data-close ${canPlay ? '' : 'data-autofocus'}>Đóng</button>
+      ${canPlay ? `<button class="btn ${red ? 'btn-danger' : 'btn-primary'}" data-cd-play data-autofocus>${red ? `Ném vào ${foe()}` : 'Đánh ra'} · ${B.costOf(g.p, c)} AP</button>` : ''}</div>`, 'card-detail');
+    detailOpen = true;
+    const img = box.querySelector('.cd-body > img'); if (img) { img.loading = 'eager'; box.querySelector('.cd').prepend(img); } // ảnh cột trái, chữ cột phải
+    const close =() => { detailOpen = false; closeModal(); };
+    box.querySelector('[data-close]').addEventListener('click', close);
+    const pb = box.querySelector('[data-cd-play]');
+    if (pb) pb.addEventListener('click', () => {
+      close();
+      const gg = G(), cc = gg.p.hand.find(x => x.uid === +a);
+      if (cc && gg.turn === gg.p && !gg.over) act(() => B.playCard(gg.p, cc));
+    });
+    // Engine thay modal (vd. phản đòn giữa lượt AI) → khung chi tiết coi như đã đóng
+    new MutationObserver((_, ob) => { if (!box.isConnected) { detailOpen = false; ob.disconnect(); } }).observe(mbox, { childList: true });
+    return true;
+  }
+  modal.addEventListener('click', e => { if (detailOpen && e.target.classList.contains('modal-backdrop')) { detailOpen = false; closeModal(); } });
+
   stage.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') { const el = e.target.closest('[data-zoom]'); if (el) showZoom(el); else hideZoom(); } });
   stage.addEventListener('pointerleave', hideZoom);
   stage.addEventListener('focusin', e => { const el = e.target.closest('[data-zoom]'); if (el) showZoom(el); });
+  let pressAt = null;
   stage.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse') return;
-    const el = e.target.closest('[data-zoom]'); if (!el) return;
     longPressed = false;
     clearTimeout(zoomTimer);
-    zoomTimer = setTimeout(() => { longPressed = true; showZoom(el); }, 420);
+    if (e.pointerType === 'mouse' || !e.isPrimary) return; // ngón thứ 2 (pinch-zoom) → hủy bấm giữ
+    const el = e.target.closest('[data-zoom]'); if (!el) return;
+    pressAt = [e.clientX, e.clientY];
+    zoomTimer = setTimeout(() => {
+      longPressed = true; // nuốt cú click ngay sau → không đánh nhầm lá ra sân
+      if (!openDetail(el.dataset.zoom)) showZoom(el);
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, 450);
   });
-  const endPress = () => { clearTimeout(zoomTimer); if (longPressed) setTimeout(hideZoom, 50); };
+  stage.addEventListener('pointermove', e => {
+    if (pressAt && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 12) { clearTimeout(zoomTimer); pressAt = null; }
+  });
+  const endPress = () => { clearTimeout(zoomTimer); pressAt = null; if (longPressed && !detailOpen) setTimeout(hideZoom, 50); };
   stage.addEventListener('pointerup', endPress);
   stage.addEventListener('pointercancel', endPress);
-  stage.addEventListener('contextmenu', e => { if (e.target.closest('[data-zoom]')) e.preventDefault(); });
+  stage.addEventListener('contextmenu', e => {
+    const el = e.target.closest('[data-zoom]'); if (!el) return;
+    e.preventDefault();
+    clearTimeout(zoomTimer);
+    // Chuột phải (máy tính) hoặc menu bấm giữ của Android đến trước bộ hẹn giờ. pointerdown luôn reset cờ nên không nuốt nhầm click sau.
+    if (!detailOpen) { longPressed = true; openDetail(el.dataset.zoom); }
+  });
 
   /* ---------- Hành động người chơi ---------- */
   async function act(fn) {
@@ -448,13 +501,15 @@
     hidePop();
     btn.classList.add('sel');
     pop.innerHTML = `<h4>${esc(c.def.name)} · ${cost} AP</h4>
-      <p class="${why ? 'why' : ''}">${esc(why || c.def.stats)}</p>
+      <p class="${why ? 'why' : ''}">${esc(why || c.def.effect)}</p>
       <div class="row-btn"><button class="btn btn-ghost" data-pop="x">Hủy</button>
+      <button class="btn btn-ghost" data-pop="info">Chi tiết</button>
       <button class="btn ${red ? 'btn-danger' : 'btn-primary'}" data-pop="play" ${why ? 'disabled' : ''}>${red ? `Ném vào ${foe()}` : 'Đánh ra'}</button></div>`;
     const hand = $('#hand-p');
     const left = 292 + btn.offsetLeft + btn.offsetWidth / 2 - 140;
     pop.style.left = Math.max(290, Math.min(1040, left)) + 'px';
-    pop.style.top = (520 + hand.offsetTop - 150) + 'px';
+    pop.style.top = 'auto'; // neo theo đáy: popover cao lên (chữ to hơn) vẫn không che lá bài
+    pop.style.bottom = (900 - (520 + hand.offsetTop) + 40) + 'px';
     pop.hidden = false;
     pop.dataset.uid = c.uid;
     (pop.querySelector('[data-pop="play"]:not([disabled])') || pop.querySelector('[data-pop="x"]')).focus();
@@ -463,12 +518,15 @@
     const b = e.target.closest('[data-pop]'); if (!b) return;
     const g = G(), c = g.p.hand.find(x => x.uid === +pop.dataset.uid);
     if (b.dataset.pop === 'x' || !c) { hidePop(); return; }
+    if (b.dataset.pop === 'info') { openDetail(`hand:${c.uid}`); return; }
     act(() => B.playCard(g.p, c));
   });
 
   stage.addEventListener('click', e => {
     if (longPressed) { longPressed = false; return; }
     const g = G(); if (!g) return;
+    const dz = e.target.closest('[data-detail]'); // nút kính lúp trên lá: chỉ xem, không đánh
+    if (dz) { openDetail(dz.dataset.detail); return; }
     const h = e.target.closest('[data-hand]');
     if (h) {
       const c = g.p.hand.find(x => x.uid === +h.dataset.hand); if (!c) return;
@@ -497,7 +555,13 @@
     }
   });
   document.addEventListener('keydown', e => {
+    if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && modal.hidden) {
+      const el = document.activeElement && document.activeElement.closest && document.activeElement.closest('#stage [data-zoom]');
+      if (el) { e.preventDefault(); openDetail(el.dataset.zoom); }
+      return;
+    }
     if (e.key !== 'Escape') return;
+    if (detailOpen) { detailOpen = false; closeModal(); return; }
     if (!pop.hidden) { hidePop(); return; }
   });
   $('#btn-end').addEventListener('click', () => act(() => B.endPlayerTurn()));

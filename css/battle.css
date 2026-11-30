@@ -529,3 +529,96 @@ body.passing .stage { visibility: hidden; } /* thêm 1 lớp an toàn: bàn đ�
 .pvp-sides span { font-size: 13px; color: var(--text-2); }
 .pvp-sides em { font-style: normal; font: 700 13px var(--mono); color: var(--mint, #3dffb0); }
 .pvp-sides .vs { flex: none; font: italic 900 22px var(--font); color: var(--magenta, #ff4fa3); }
+
+/* =====================================================================
+   PHẢN HỒI NGƯỜI CHƠI · CHỮ LÁ BÀI TO + KHUNG XEM CHI TIẾT
+   Ảnh thẻ in chữ nhỏ, không đọc được khi sân khấu co trên điện thoại →
+   phủ dải tên chữ đậm tương phản cao + chip chỉ số; đọc đầy đủ ở khung chi tiết.
+   ===================================================================== */
+.hc { width: 124px; margin: 0 3px; } /* không chồng mép: nút kính lúp của mọi lá đều bấm được (tay tối đa ~7 lá vẫn vừa 1014px) */
+.hc .cost { width: 36px; height: 36px; left: -8px; top: -8px; font: 800 19px var(--mono); border: 2px solid #fff6d6; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+.hc-name { position: absolute; left: 2px; right: 2px; bottom: 2px; z-index: 1; padding: 18px 5px 7px; border-radius: 0 0 9px 9px; pointer-events: none;
+  font: 800 15px/1.12 var(--font); color: #fff; text-align: center; letter-spacing: .1px; overflow-wrap: anywhere;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  background: linear-gradient(180deg, transparent, rgba(2, 8, 18, .88) 34%, rgba(2, 8, 18, .97));
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hc.kc .hc-name { padding-bottom: 13px; }
+.hc.no .hc-name { color: #dfe9f2; }
+.hc-atk { position: absolute; right: -6px; top: 34px; z-index: 2; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 5px; border-radius: 9px; pointer-events: none;
+  font: 800 13px/1.2 var(--font); color: #fff; background: #c4162b; border: 1.5px solid #ffd0d6; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); white-space: nowrap; }
+.hc-atk .ic { width: 13px; height: 13px; fill: #fff; stroke: none; }
+.hc-zoom { position: absolute; right: -5px; top: -9px; z-index: 3; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: zoom-in;
+  background: rgba(4, 14, 30, .94); border: 2px solid var(--cyan); color: var(--cyan); box-shadow: 0 0 10px rgba(61, 230, 255, .55), 0 2px 8px rgba(0, 0, 0, .7); }
+.hc-zoom svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.hc-zoom:hover { background: var(--cyan); color: #02101c; }
+.hc.no .hc-zoom { filter: brightness(1.8) saturate(1.6); } /* bù lại filter làm tối lá không đánh được: nút xem vẫn sáng rõ */
+
+/* Lá trên sân: tên đọc được + nhãn to hơn */
+.mini-name { position: absolute; left: 2px; right: 2px; bottom: 2px; padding: 12px 3px 9px; border-radius: 0 0 7px 7px; pointer-events: none;
+  font: 800 11px/1.1 var(--font); color: #fff; text-align: center; overflow-wrap: anywhere; text-shadow: 0 1px 2px #000;
+  background: linear-gradient(180deg, transparent, rgba(2, 8, 18, .9) 40%);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mini .badge { font-size: 13px; padding: 1px 8px; z-index: 1; }
+.mini .zone { font-size: 11px; color: #fff; background: rgba(0, 0, 0, .85); z-index: 1; }
+
+/* Khung soi nhanh (rê chuột) chữ to hơn */
+.zoom { width: 360px; }
+.zoom h4 { font-size: 21px; font-weight: 800; }
+.zoom .z-meta { font-size: 12.5px; color: var(--text-2); }
+.zoom .z-grid span { font-size: 12px; color: var(--text-2); }
+.zoom .z-grid b { font-size: 16px; }
+.zoom p { font-size: 14.5px; color: var(--text); line-height: 1.5; }
+.zoom .z-live { font-size: 13.5px; }
+
+/* Popover hành động: chữ to hơn, thêm nút Chi tiết */
+.pop { width: 340px; }
+.pop h4 { font-size: 19px; font-weight: 800; }
+.pop p { font-size: 14.5px; color: var(--text); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; } /* đầy đủ ở nút Chi tiết */
+.pop .row-btn .btn { padding: 0 10px; }
+
+/* Khung xem chi tiết cỡ lớn (modal ngoài sân khấu → cỡ chữ thật, không bị co theo --s) */
+.modal-box.card-detail { width: min(860px, 100%); }
+.cd { display: flex; gap: 22px; align-items: flex-start; }
+.cd-body { flex: 1; min-width: 0; }
+.cd > img { flex: 0 0 34%; min-width: 150px; width: 34%; max-height: calc(100dvh - 150px); object-fit: contain; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
+.cd h4 { margin: 0 0 4px; font-size: 27px; font-weight: 800; line-height: 1.2; color: #fff; }
+.cd .z-meta { font: 600 14px var(--mono); color: var(--text-2); }
+.cd .z-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0; }
+.cd .z-grid span { padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, .07); font-size: 13px; color: var(--text-2); }
+.cd .z-grid b { display: block; color: #fff; font: 800 21px var(--mono); }
+.cd .z-live { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: rgba(61, 230, 255, .1); border: 1px solid rgba(61, 230, 255, .3); color: #bdf6ff; font-size: 16px; line-height: 1.5; }
+.cd .z-kc { color: var(--gold); font-weight: 800; }
+.cd p { margin: 0 0 10px; font-size: 18px; line-height: 1.6; color: var(--text); }
+.cd p.mono { font-size: 14px !important; color: var(--text-2) !important; }
+.card-detail .m-actions { position: sticky; bottom: -24px; margin: 12px -24px -24px; padding: 12px 24px; background: linear-gradient(180deg, rgba(5, 13, 28, .85), rgba(5, 13, 28, .98)); border-top: 1px solid var(--line); }
+.card-detail .m-actions .btn { min-height: 50px; font-size: 17px; padding: 0 22px; }
+@media (max-height: 520px) {
+  .modal-box.card-detail { padding: 14px 16px; }
+  .cd { gap: 14px; }
+  .cd > img { flex-basis: 30%; width: 30%; min-width: 120px; }
+  .cd > img { max-height: calc(100dvh - 110px); }
+  .cd h4 { font-size: 22px; }
+  .cd p { font-size: 16px; line-height: 1.5; }
+  .cd .z-live { font-size: 14.5px; padding: 8px 10px; }
+  .cd .z-grid b { font-size: 18px; }
+  .card-detail .m-actions { bottom: -14px; margin: 8px -16px -14px; padding: 8px 16px; }
+  .cd .z-grid { margin: 8px 0; } .cd .z-grid span { padding: 4px 8px; }
+}
+@media (max-width: 560px) { .cd { flex-direction: column; align-items: center; } .cd > img { width: 60%; max-width: 220px; flex-basis: auto; } .cd-body { width: 100%; } }
+
+/* Điện thoại / tablet cảm ứng: sân khấu bị co mạnh → phóng to chữ trên lá trong tay và trên sân */
+@media (hover: none) and (pointer: coarse) {
+  .hc-name { font-size: 19px; line-height: 1.08; padding: 22px 4px 8px; -webkit-line-clamp: 3; }
+  .hc .cost { width: 42px; height: 42px; font-size: 23px; }
+  .hc-atk { font-size: 16px; top: 38px; }
+  .hc-zoom { width: 46px; height: 46px; right: -6px; top: -12px; }
+  .hc-zoom svg { width: 26px; height: 26px; }
+  .mini-name { font-size: 14px; padding: 14px 2px 10px; }
+  .mini .badge { font-size: 15px; }
+  .mini .zone { font-size: 13px; }
+  .row-label { font-size: 13px; }
+  .pop { width: 380px; }
+  .pop h4 { font-size: 22px; }
+  .pop p { font-size: 17px; }
+  .pop .btn { min-height: 52px; font-size: 17px; }
+}
