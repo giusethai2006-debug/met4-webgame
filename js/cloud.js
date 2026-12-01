@@ -6,7 +6,7 @@
  * Bảng `player_saves (user_id uuid PK, save_data jsonb, updated_at timestamptz)` — SQL ở supabase/player_saves.sql.
  * save_data = MET4Store.snapshot() = { app:'MET-4', v, at, data:{ khóa met4.*: chuỗi } } (cùng định dạng Mã Lưu).
  * Cờ cục bộ (không đồng bộ): met4.cloud.meta {owner, syncedAt, hash}, met4.cloud.guest.
- * API window.MET4Cloud: ready (Promise), state(), username(), signedIn(), flush(ms), openAuth({mode}), logout({force}).
+ * API window.MET4Cloud: ready (Promise), state(), username(), userId(), client(), signedIn(), flush(ms), openAuth({mode}), logout({force}).
  * Phát sự kiện 'met4:cloud' (detail = { state, user, error }). state: off | guest | pending | syncing | synced | error | offline. */
 (function () {
   'use strict';
@@ -352,6 +352,8 @@
     error: () => lastError,
     signedIn: () => !!user,
     username: () => loginName(user),
+    userId: () => (user ? user.id : null),
+    client: () => sb, // dùng chung cho js/pvp.js (Realtime + bảng pvp_rooms)
     flush,
     openAuth,
     logout,

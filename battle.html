@@ -81,6 +81,8 @@
     <div class="row tox-row" id="tox-p" aria-label="Thẻ Độc đang bám bàn bạn"></div>
     <div class="piles" id="piles-p"></div>
     <div class="hand" id="hand-p" aria-label="Bài trên tay"></div>
+    <!-- Solo 1v1 Online: khóa tay bài khi tới lượt đối thủ -->
+    <div class="wait-lock" id="wait-lock" role="status" aria-live="polite" hidden></div>
   </section>
 
   <!-- ======== Cột phải: nhật ký ======== -->
@@ -99,6 +101,8 @@
   <button class="help-btn" id="btn-help" type="button" aria-label="Xem lại Hướng dẫn bàn đấu" title="Hướng dẫn bàn đấu">?</button>
   <!-- Dải cảnh báo Boss sớm (Đồng hồ = 1) -->
   <div class="boss-warn" id="boss-warn" role="alert" hidden></div>
+  <!-- Solo 1v1 Online: trạng thái mạng (mất kết nối / đối thủ rời trận) -->
+  <div class="net-bar" id="net-bar" role="alert" hidden></div>
   <!-- Lớp số bay nổi -->
   <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
 
@@ -134,6 +138,7 @@
 <script src="js/store.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="js/cloud.js" data-role="battle"></script>
+<script src="js/pvp.js"></script>
 <script src="js/content.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/battle-engine.js"></script>

@@ -291,10 +291,11 @@
         <li>${icon('i-check')}<span>Chọn 1 trong 3 đặc vụ AI Dễ / Trung bình / Khó, thắng +${A.DIFF.easy.pts}–${A.DIFF.hard.pts} điểm Rank</span></li>
         <li>${icon('i-check')}<span>Chuỗi thắng từ ${A.streakAt} trận: +${Math.round(A.streakAtp * 100)}% Xu ATP và điểm thưởng chuỗi</span></li>
       </ul>
-      <p class="m-desc">${icon('i-vs')} Muốn đấu với bạn bè ngay? <b>Đấu 2 Người (Cùng máy)</b> luôn mở — trận giao hữu, không tính Rank.</p>
-      <div class="m-actions"><button class="btn btn-ghost" data-close>Đóng</button><button class="btn btn-ghost" id="ar-pvp">${icon('i-vs')} Đấu 2 Người</button><button class="btn btn-primary" id="ar-adv" data-autofocus>${icon('i-flag')} Mở Phiêu lưu</button></div>`);
+      <p class="m-desc">${icon('i-vs')} Muốn đấu với bạn bè ngay? <b>Solo 1v1 Online</b> (theo Mã phòng 4 số) và <b>Đấu 2 Người (Cùng máy)</b> luôn mở — không tính Rank.</p>
+      <div class="m-actions"><button class="btn btn-ghost" data-close>Đóng</button><button class="btn btn-ghost" id="ar-pvp">${icon('i-vs')} Đấu 2 Người</button><button class="btn btn-ghost" id="ar-online">${icon('i-target')} Solo 1v1 Online</button><button class="btn btn-primary" id="ar-adv" data-autofocus>${icon('i-flag')} Mở Phiêu lưu</button></div>`);
     box.querySelector('#ar-adv').addEventListener('click', () => { closeModal(); SCR.adventure(); });
-    box.querySelector('#ar-pvp').addEventListener('click', () => { closeModal(); SCR.pvp(); });
+    box.querySelector('#ar-pvp').addEventListener('click', () => { closeModal(); SCR.pvp({ tab: 'pvp' }); });
+    box.querySelector('#ar-online').addEventListener('click', () => { closeModal(); SCR.pvp({ tab: 'online' }); });
   }
 
   /* ---------- Điểm danh 7 ngày ---------- */
@@ -575,8 +576,9 @@
     const route = ROUTES[location.hash];
     if (route) SCR[route]();
     else if (location.hash === '#arena') openArena();
-    else if (location.hash === '#arena-pvp') { if (S.arenaUnlocked()) SCR.arena({ tab: 'pvp' }); else SCR.pvp(); }
-    else if (location.hash === '#pvp') SCR.pvp();
+    else if (location.hash === '#arena-pvp') { if (S.arenaUnlocked()) SCR.arena({ tab: 'pvp' }); else SCR.pvp({ tab: 'pvp' }); }
+    else if (location.hash === '#arena-online' || location.hash === '#online') { if (S.arenaUnlocked()) SCR.arena({ tab: 'online' }); else SCR.pvp({ tab: 'online' }); }
+    else if (location.hash === '#pvp') SCR.pvp({ tab: 'pvp' });
     /* Lần đầu vào game: tự chạy Hướng dẫn Tân thủ (chờ sân khấu & ảnh nhân vật ổn định). */
     else if (!S.tutorialDone('tutorialLobbyDone')) setTimeout(() => { if (!currentScreen()) runTutorial(); }, 900);
   });

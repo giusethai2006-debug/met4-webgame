@@ -111,21 +111,182 @@
     draw();
   }
 
-  /* Màn PvP độc lập (khi Đấu trường Leo Rank còn khóa). */
-  function openPvp() {
-    const body = openScreen({ id: 'pvp', eyebrow: 'Đấu trường · Pass & Play', eyebrowIcon: 'i-vs', title: 'Đấu 2 Người (Cùng máy)', accent: '#ff4fa3' });
-    body.innerHTML = '<div class="ar-screen"><div class="pv-panel" id="pv-panel"></div></div>';
-    pvpPanel(body.querySelector('#pv-panel'));
+  /* ================= Solo 1v1 Online (PvP theo Mã phòng 4 số) =================
+     Phòng + đồng bộ ở js/pvp.js (MET4PvP). Chủ phòng: Tạo phòng → khung chờ (mã lớn, Sao chép, Hủy) → khách vào thì tự
+     chuyển battle.html?mode=pvp&room=MÃ&role=host. Khách: nhập mã → battle.html?mode=pvp&room=MÃ&role=guest. */
+  const ICON_COPY = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+  function onlinePanel(root) {
+    const P = window.MET4PvP, CL = window.MET4Cloud, PO = C.PVP_ONLINE;
+    let busy = false;
+    const intro = () => `<div class="pv-intro glass">${icon('i-vs')}<div><b>Solo 1v1 Online · Đấu theo Mã phòng</b>
+      <p>Một người <b>Tạo phòng</b> để lấy mã 4 số rồi gửi cho bạn bè; người kia <b>Vào phòng</b> bằng mã đó. Hai máy đấu thời gian thực — chủ phòng đi trước, mỗi lượt <b>${PO.turnSec} giây</b>.
+      Thắng <b>+${PO.win.atp} Xu ATP · +${PO.win.exp} EXP</b>, thua +${PO.lose.atp} ATP · +${PO.lose.exp} EXP (tối đa ${PO.dailyCap} trận có thưởng mỗi ngày).</p></div></div>`;
+
+    async function draw() {
+      root.innerHTML = intro() + '<div class="ol-loading">Đang kiểm tra kết nối máy chủ…</div>';
+      const why = P ? await P.readiness() : 'offline';
+      if (!root.isConnected) return;
+      if (why === 'guest') {
+        root.innerHTML = intro() + `<div class="ol-guest glass">${icon('i-lock')}<div><b>Cần tài khoản để đấu Online</b>
+          <p>Bạn đang chơi chế độ <b>Khách</b>. Đấu Online ghi kết quả và trao thưởng theo tài khoản — hãy đăng nhập hoặc tạo tài khoản miễn phí (không cần email). Chọn <b>Đăng ký</b> để giữ nguyên tiến trình Khách hiện tại.</p></div>
+          <button class="btn btn-primary" type="button" id="ol-login">${icon('i-check')} Đăng nhập / Tạo tài khoản</button></div>`;
+        root.querySelector('#ol-login').addEventListener('click', async () => {
+          if (!CL || !CL.openAuth) return;
+          if (await CL.openAuth({ mode: 'upgrade' })) { toast('Đã đăng nhập — sẵn sàng đấu Online!'); draw(); }
+        });
+        return;
+      }
+      if (why) {
+        root.innerHTML = intro() + `<div class="ol-guest glass">${icon('i-info')}<div><b>Chưa kết nối được máy chủ</b>
+          <p>Chế độ Online cần Internet và máy chủ đám mây. Kiểm tra mạng rồi thử lại — các chế độ khác vẫn chơi bình thường.</p></div>
+          <button class="btn btn-ghost" type="button" id="ol-retry">${icon('i-swap')} Thử lại</button></div>`;
+        root.querySelector('#ol-retry').addEventListener('click', () => location.reload());
+        return;
+      }
+      const p = S.get(), cell = cellBy(S.cellUnlocked(p.cell) ? p.cell : 'M4-TB01'), po = p.pvpOnline;
+      const left = po.day === S.today() ? Math.max(0, PO.dailyCap - po.rewarded) : PO.dailyCap;
+      root.innerHTML = intro() + `
+        <div class="ol-grid">
+          <section class="ol-me glass" aria-label="Đội hình ra trận Online">
+            <header class="ol-me-head">
+              <span class="ol-pic" data-av="${cell.code}"><img alt=""></span>
+              <div><small>TÀI KHOẢN</small><b>${esc(CL.username())}</b><span>${esc(cell.name)} · Cấp ${p.level}</span></div>
+            </header>
+            <div class="ol-deck" id="ol-deck">${window.MET4UI.deckPickerHTML('random', { title: 'Bộ bài ra trận Online' })}</div>
+            <p class="ol-rec mono">Thắng <b>${po.wins}</b> · Thua <b>${po.losses}</b> · Hòa <b>${po.draws}</b> · Còn <b>${left}</b> trận có thưởng hôm nay</p>
+          </section>
+          <section class="ol-card ol-create glass" aria-labelledby="ol-create-h">
+            <span class="ol-ic">${icon('i-plus')}</span>
+            <h3 id="ol-create-h">Tạo phòng</h3>
+            <p>Nhận mã 4 số và gửi cho đối thủ. Bạn là <b>chủ phòng</b> — đi trước ở Lượt 1.</p>
+            <button class="btn btn-primary btn-lg" type="button" id="ol-create">${icon('i-plus')} Tạo phòng (Lấy mã 4 số)</button>
+          </section>
+          <section class="ol-card ol-join glass" aria-labelledby="ol-join-h">
+            <span class="ol-ic">${icon('i-target')}</span>
+            <h3 id="ol-join-h">Vào phòng</h3>
+            <p>Nhập mã 4 số mà chủ phòng gửi cho bạn.</p>
+            <form class="ol-form" id="ol-form" novalidate>
+              <input class="ol-input mono" id="ol-code" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••" aria-label="Mã phòng 4 chữ số" aria-describedby="ol-err">
+              <button class="btn btn-gold btn-lg" type="submit" id="ol-join">${icon('i-target')} Vào phòng (Nhập mã 4 số)</button>
+            </form>
+            <p class="ol-err" id="ol-err" role="alert" aria-live="assertive"></p>
+          </section>
+        </div>`;
+      root.querySelectorAll('[data-av]').forEach(el => resolveAvatar(cellBy(el.dataset.av)).then(av => { el.classList.toggle('is-card', av.card); el.querySelector('img').src = av.src; }));
+      window.MET4UI.bindDeckPicker(root.querySelector('#ol-deck'), draw);
+      const input = root.querySelector('#ol-code'), err = root.querySelector('#ol-err');
+      input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 4); err.textContent = ''; });
+      root.querySelector('#ol-create').addEventListener('click', create);
+      root.querySelector('#ol-form').addEventListener('submit', e => { e.preventDefault(); join(input.value); });
+    }
+
+    const deckOk = () => { if (S.deckValid()) return true; toast(`Bộ bài cần ${S.DECK_MIN}–${S.DECK_MAX} lá trước khi ra trận`); return false; };
+    async function create() {
+      if (busy || !deckOk()) return;
+      const btn = root.querySelector('#ol-create');
+      busy = true; btn.disabled = true; btn.textContent = 'Đang tạo phòng…';
+      const r = await P.createRoom(P.myMeta());
+      busy = false;
+      if (btn.isConnected) { btn.disabled = false; btn.innerHTML = `${icon('i-plus')} Tạo phòng (Lấy mã 4 số)`; }
+      if (r.error) { toast(r.error); return; }
+      SFX('summon');
+      waitRoom(r.room);
+    }
+    async function join(raw) {
+      const err = root.querySelector('#ol-err'), btn = root.querySelector('#ol-join');
+      const code = String(raw || '').replace(/\D/g, '');
+      if (!/^\d{4}$/.test(code)) { err.textContent = 'Mã phòng gồm đúng 4 chữ số (VD: 4829).'; root.querySelector('#ol-code').focus(); return; }
+      if (busy || !deckOk()) return;
+      busy = true; btn.disabled = true; btn.textContent = 'Đang vào phòng…'; err.textContent = '';
+      const r = await P.joinRoom(code, P.myMeta());
+      if (r.error) {
+        busy = false; btn.disabled = false; btn.innerHTML = `${icon('i-target')} Vào phòng (Nhập mã 4 số)`;
+        err.textContent = r.error; SFX('warn');
+        return;
+      }
+      btn.textContent = `Đã vào phòng của ${r.room.host_name} — đang vào trận…`;
+      SFX('celebrate');
+      location.href = P.battleURL(r.room.room_code, 'guest');
+    }
+
+    /* Khung chờ Sci-Fi của chủ phòng: mã 4 số cỡ lớn + Sao chép + Hủy phòng. Đóng khung (Esc/×) = hủy phòng. */
+    function waitRoom(room) {
+      let stop = null, leaving = false;
+      const code = room.room_code;
+      const box = openModal(`
+        <div class="ol-wait">
+          <div class="ol-wait-fx" aria-hidden="true"></div>
+          <span class="m-eyebrow">${icon('i-vs')} SOLO 1V1 ONLINE · PHÒNG CHỜ</span>
+          <h2 class="m-title" id="modal-title">Mã phòng của bạn</h2>
+          <div class="ol-code" role="text" aria-label="Mã phòng ${code.split('').join(' ')}">${code.split('').map((d, i) => `<span style="--i:${i}">${d}</span>`).join('')}</div>
+          <button class="btn btn-ghost" type="button" id="ol-copy">${ICON_COPY} Sao chép mã</button>
+          <p class="ol-status" aria-live="polite"><span class="ol-radar" aria-hidden="true"></span><span id="ol-st">Đang chờ đối thủ nhập mã...</span></p>
+          <p class="ol-tip">Gửi mã <b>${code}</b> cho bạn bè: Đấu trường → <b>Solo 1v1 Online</b> → <b>Vào phòng</b>. Khi đối thủ vào, trận tự bắt đầu. Phòng hết hạn sau 30 phút.</p>
+          <div class="m-actions"><button class="btn btn-danger" type="button" id="ol-cancel">${icon('i-close')} Hủy phòng</button></div>
+        </div>`, { size: 'mid', onClose: () => { if (!leaving) { leaving = true; if (stop) stop(); P.cancelRoom(room.id); toast(`Đã hủy phòng ${code}`); } } });
+      box.querySelector('#ol-cancel').addEventListener('click', () => window.MET4UI.closeModal());
+      box.querySelector('#ol-copy').addEventListener('click', () => {
+        const done = () => { toast(`Đã sao chép mã phòng ${code}`); SFX('click'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => toast(`Mã phòng: ${code}`));
+        else toast(`Mã phòng: ${code}`);
+      });
+      stop = P.watchRoom(room, {
+        onJoined: r => {
+          leaving = true;
+          const st = box.querySelector('#ol-st'); if (st) st.textContent = `${r.guest_name} đã vào phòng! Đang vào trận…`;
+          box.querySelector('.ol-wait').classList.add('found');
+          SFX('celebrate');
+          setTimeout(() => { location.href = P.battleURL(r.room_code, 'host'); }, 900);
+        },
+        onGone: () => { if (leaving) return; leaving = true; window.MET4UI.closeModal(); toast('Phòng đã bị hủy.'); },
+      });
+    }
+    draw();
+  }
+
+  /* Bảng tab dùng chung (Đấu trường + màn PvP độc lập). tabs: [{id, label, icon, init(pane)}] */
+  function bindTabs(body, tabs, first) {
+    const ready = new Set();
+    function show(id) {
+      tabs.forEach(t => {
+        const on = t.id === id;
+        body.querySelector(`#ar-tab-${t.id}`).setAttribute('aria-selected', on);
+        const pane = body.querySelector(`#ar-pane-${t.id}`);
+        pane.hidden = !on;
+        if (on && t.init && !ready.has(t.id)) { ready.add(t.id); t.init(pane); }
+      });
+    }
+    tabs.forEach(t => body.querySelector(`#ar-tab-${t.id}`).addEventListener('click', () => show(t.id)));
+    body.querySelector('.ar-tabs').addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const i = tabs.findIndex(t => `ar-tab-${t.id}` === e.target.id); if (i < 0) return;
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].id;
+      show(next); body.querySelector(`#ar-tab-${next}`).focus();
+    });
+    show(first || tabs[0].id);
+    return show;
+  }
+  const tabsHTML = tabs => `<div class="ar-tabs" role="tablist" aria-label="Chế độ Đấu trường">${tabs.map(t =>
+    `<button class="ar-tab" role="tab" type="button" id="ar-tab-${t.id}" aria-controls="ar-pane-${t.id}" aria-selected="false">${icon(t.icon)} ${esc(t.label)}</button>`).join('')}</div>`;
+  const TAB_RANK = { id: 'rank', label: 'Leo Rank (vs AI)', icon: 'i-trophy' };
+  const TAB_ONLINE = { id: 'online', label: 'Solo 1v1 Online', icon: 'i-target', init: onlinePanel };
+  const TAB_PVP = { id: 'pvp', label: 'Đấu 2 Người (Cùng máy)', icon: 'i-vs', init: pvpPanel };
+
+  /* Màn PvP độc lập (khi Đấu trường Leo Rank còn khóa): Solo 1v1 Online + Đấu 2 Người cùng máy. */
+  function openPvp(opts = {}) {
+    const body = openScreen({ id: 'pvp', eyebrow: 'Đấu trường · Người với Người', eyebrowIcon: 'i-vs', title: 'Đấu với Người chơi', accent: '#ff4fa3' });
+    body.innerHTML = `<div class="ar-screen">${tabsHTML([TAB_ONLINE, TAB_PVP])}
+      <div class="pv-panel" id="ar-pane-online" role="tabpanel" aria-labelledby="ar-tab-online" hidden></div>
+      <div class="pv-panel" id="ar-pane-pvp" role="tabpanel" aria-labelledby="ar-tab-pvp" hidden></div></div>`;
+    bindTabs(body, [TAB_ONLINE, TAB_PVP], opts.tab === 'pvp' ? 'pvp' : 'online');
   }
 
   function open(opts = {}) {
     const body = openScreen({ id: 'arena', eyebrow: 'Lò phản ứng đối kháng · ARENA.ONLINE', eyebrowIcon: 'i-vs', title: 'Đấu trường Leo Rank', accent: '#ff4fa3' });
     body.innerHTML = `
       <div class="ar-screen">
-        <div class="ar-tabs" role="tablist" aria-label="Chế độ Đấu trường">
-          <button class="ar-tab" role="tab" type="button" id="ar-tab-rank" aria-controls="ar-pane-rank" aria-selected="true">${icon('i-trophy')} Leo Rank (vs AI)</button>
-          <button class="ar-tab" role="tab" type="button" id="ar-tab-pvp" aria-controls="ar-pane-pvp" aria-selected="false">${icon('i-vs')} Đấu 2 Người (Cùng máy)</button>
-        </div>
+        ${tabsHTML([TAB_RANK, TAB_ONLINE, TAB_PVP])}
+        <div class="pv-panel" id="ar-pane-online" role="tabpanel" aria-labelledby="ar-tab-online" hidden></div>
         <div class="pv-panel" id="ar-pane-pvp" role="tabpanel" aria-labelledby="ar-tab-pvp" hidden></div>
         <div id="ar-pane-rank" role="tabpanel" aria-labelledby="ar-tab-rank">
         <div id="ar-result" aria-live="polite"></div>
@@ -152,23 +313,8 @@
         </div>
       </div>`;
 
-    /* Tab Leo Rank ↔ Đấu 2 Người */
-    let pvpReady = false;
-    function showTab(t) {
-      const pvp = t === 'pvp';
-      body.querySelector('#ar-tab-rank').setAttribute('aria-selected', !pvp);
-      body.querySelector('#ar-tab-pvp').setAttribute('aria-selected', pvp);
-      body.querySelector('#ar-pane-rank').hidden = pvp;
-      body.querySelector('#ar-pane-pvp').hidden = !pvp;
-      if (pvp && !pvpReady) { pvpReady = true; pvpPanel(body.querySelector('#ar-pane-pvp')); }
-    }
-    body.querySelector('#ar-tab-rank').addEventListener('click', () => showTab('rank'));
-    body.querySelector('#ar-tab-pvp').addEventListener('click', () => showTab('pvp'));
-    body.querySelector('.ar-tabs').addEventListener('keydown', e => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const next = e.target.id === 'ar-tab-rank' ? 'pvp' : 'rank';
-      showTab(next); body.querySelector(`#ar-tab-${next}`).focus();
-    });
+    /* Tab Leo Rank (vs AI) · Solo 1v1 Online · Đấu 2 Người cùng máy */
+    const showTab = bindTabs(body, [TAB_RANK, TAB_ONLINE, TAB_PVP], 'rank');
 
     function drawRank() {
       const p = S.get(), A = C.ARENA, R = A.RANKS, ri = S.rankIndex(p.arena.pts), r = R[ri], next = R[ri + 1];
@@ -314,7 +460,7 @@
 
     drawResult();
     drawAll();
-    if (opts.tab === 'pvp') showTab('pvp');
+    if (opts.tab === 'pvp' || opts.tab === 'online') showTab(opts.tab);
     body.scrollTop = 0;
     setTimeout(celebrate, 350);
   }

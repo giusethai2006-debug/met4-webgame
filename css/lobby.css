@@ -1728,3 +1728,67 @@ body { overscroll-behavior: none; }
 .pv-go p b { color: var(--magenta); margin: 0 4px; }
 @media (max-width: 1100px) { .pv-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .pv-cells { grid-template-columns: repeat(2, 1fr); } .db-slots, .dp-slots { grid-template-columns: 1fr; } }
+
+/* ---- Solo 1v1 Online (PvP theo Mã phòng 4 số) ---- */
+.ol-loading { padding: 24px; text-align: center; color: var(--text-3); font: 700 13px var(--mono); letter-spacing: 1px; }
+.ol-guest { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 18px; border-color: rgba(255, 201, 64, .5); }
+.ol-guest > .ic { width: 40px; height: 40px; flex: none; color: var(--gold); filter: drop-shadow(0 0 10px rgba(255, 201, 64, .6)); }
+.ol-guest > div { flex: 1; min-width: 0; }
+.ol-guest b { font-size: 18px; }
+.ol-guest p { margin: 4px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.ol-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.ol-me { padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 10px; }
+.ol-me-head { display: flex; align-items: center; gap: 12px; }
+.ol-pic { width: 64px; height: 76px; flex: none; border-radius: 12px; overflow: hidden; border: 2px solid var(--cyan); background: radial-gradient(circle at 50% 30%, #17345a, #050d1c); box-shadow: 0 0 14px rgba(61, 230, 255, .4); }
+.ol-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
+.ol-pic.is-card img { object-position: 50% 30%; }
+.ol-me-head small { display: block; font: 700 10.5px var(--mono); letter-spacing: 1.5px; color: var(--cyan); }
+.ol-me-head b { display: block; font-size: 20px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ol-me-head span { font-size: 13px; color: var(--text-2); }
+.ol-rec { margin: 0; font-size: 12px; color: var(--text-3); }
+.ol-rec b { color: var(--text); }
+.ol-card { position: relative; padding: 22px 20px 20px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; overflow: hidden; }
+.ol-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: radial-gradient(320px 180px at 50% 0%, color-mix(in srgb, var(--oc) 28%, transparent), transparent 70%); }
+.ol-create { --oc: var(--cyan); border-color: rgba(61, 230, 255, .5); }
+.ol-join { --oc: var(--gold); border-color: rgba(255, 201, 64, .5); }
+.ol-ic { position: relative; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 18px; color: var(--oc);
+  background: color-mix(in srgb, var(--oc) 12%, transparent); border: 1px solid color-mix(in srgb, var(--oc) 60%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--oc) 35%, transparent); }
+.ol-ic .ic { width: 34px; height: 34px; }
+.ol-card h3 { position: relative; margin: 4px 0 0; font-size: 22px; font-weight: 900; }
+.ol-card p { position: relative; margin: 0; font-size: 14px; color: var(--text-2); line-height: 1.45; }
+.ol-card .btn { position: relative; width: 100%; margin-top: auto; justify-content: center; }
+.ol-form { position: relative; width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+.ol-input { width: 100%; height: 64px; border-radius: 14px; text-align: center; font-size: 38px; font-weight: 800; letter-spacing: 18px; padding-left: 18px;
+  color: #fff; background: rgba(0, 0, 0, .45); border: 2px solid rgba(255, 201, 64, .55); outline: none; user-select: text; caret-color: var(--gold); }
+.ol-input::placeholder { color: rgba(255, 255, 255, .25); }
+.ol-input:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255, 201, 64, .18), 0 0 22px rgba(255, 201, 64, .35); }
+.ol-err { position: relative; min-height: 20px; margin: 0; font-size: 13.5px; font-weight: 700; color: #ffb0b8; }
+@media (max-width: 1200px) { .ol-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ol-me { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .ol-grid { grid-template-columns: 1fr; } .ol-guest { flex-direction: column; text-align: center; } }
+
+/* Khung chờ của chủ phòng (Sci-Fi) */
+.ol-wait { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 6px 0 2px; overflow: hidden; }
+.ol-wait-fx { position: absolute; inset: -30% -10% auto; height: 340px; pointer-events: none; opacity: .45;
+  background: linear-gradient(rgba(61, 230, 255, .2) 1px, transparent 1px) 0 0 / 34px 34px, linear-gradient(90deg, rgba(61, 230, 255, .2) 1px, transparent 1px) 0 0 / 34px 34px;
+  mask-image: radial-gradient(closest-side, #000, transparent); -webkit-mask-image: radial-gradient(closest-side, #000, transparent); animation: olGrid 5s linear infinite; }
+@keyframes olGrid { to { background-position: 0 34px, 34px 0; } }
+.ol-wait > :not(.ol-wait-fx) { position: relative; }
+.ol-wait .m-title { margin: 0; }
+.ol-code { display: flex; gap: 14px; margin: 8px 0 4px; }
+.ol-code span { width: 96px; height: 124px; display: grid; place-items: center; border-radius: 16px; font: 800 78px/1 var(--mono); color: #fff;
+  background: linear-gradient(180deg, rgba(10, 40, 70, .9), rgba(3, 10, 22, .95)); border: 2px solid var(--cyan);
+  text-shadow: 0 0 18px var(--cyan), 0 0 40px rgba(61, 230, 255, .6); box-shadow: 0 0 26px rgba(61, 230, 255, .4), inset 0 0 22px rgba(61, 230, 255, .18);
+  animation: olDigit .5s var(--ease, ease-out) both; animation-delay: calc(var(--i) * 90ms); }
+@keyframes olDigit { from { opacity: 0; transform: translateY(14px) scale(.9); } }
+.ol-status { display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: 17px; font-weight: 800; color: var(--cyan); }
+.ol-radar { position: relative; width: 18px; height: 18px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+.ol-radar::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--cyan); animation: olPing 1.4s ease-out infinite; }
+@keyframes olPing { to { transform: scale(2.6); opacity: 0; } }
+.ol-tip { max-width: 560px; margin: 0; font-size: 13.5px; color: var(--text-3); line-height: 1.5; }
+.ol-tip b { color: var(--text-2); }
+.ol-wait.found .ol-status { color: var(--mint); }
+.ol-wait.found .ol-radar { background: var(--mint); box-shadow: 0 0 14px var(--mint); }
+.ol-wait.found .ol-code span { border-color: var(--mint); text-shadow: 0 0 18px var(--mint); }
+@media (max-width: 560px) { .ol-code span { width: 64px; height: 86px; font-size: 52px; } .ol-code { gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .ol-wait-fx, .ol-radar::after, .ol-code span { animation: none; } }

@@ -622,3 +622,54 @@ body.passing .stage { visibility: hidden; } /* thêm 1 lớp an toàn: bàn đ�
   .pop p { font-size: 17px; }
   .pop .btn { min-height: 52px; font-size: 17px; }
 }
+
+/* =====================================================================
+   SOLO 1v1 ONLINE — đồng hồ lượt, khóa tay bài, thanh mạng, màn kết nối
+   ===================================================================== */
+/* Đồng hồ 45 giây trong khung lượt */
+.turn-banner .tt { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.tt-bar { flex: 1; height: 7px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .1); }
+.tt-bar i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--mint)); box-shadow: 0 0 10px var(--cyan); transition: width .25s linear; }
+.turn-banner.ai .tt-bar i { background: linear-gradient(90deg, var(--ai), var(--magenta)); box-shadow: 0 0 10px var(--ai); }
+.tt-sec { min-width: 34px; text-align: right; font: 800 14px var(--mono); font-style: normal; color: var(--text-2); }
+.tt.low .tt-bar i { background: linear-gradient(90deg, var(--danger), #ff9a3d); box-shadow: 0 0 12px var(--danger); }
+.tt.low .tt-sec { color: #ffb0b8; animation: ttBlink .5s steps(2) infinite; }
+@keyframes ttBlink { 50% { opacity: .4; } }
+body.mode-online .turn-banner { width: 330px; }
+
+/* Khóa tay bài khi tới lượt đối thủ */
+.wait-lock { position: absolute; left: 292px; top: 180px; width: 1014px; height: 192px; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 18px; text-align: center; background: rgba(3, 8, 18, .72); border: 1px dashed rgba(255, 93, 143, .55); backdrop-filter: blur(2px); }
+.wait-lock[hidden] { display: none; }
+.wait-lock b { font-size: 24px; font-weight: 900; color: #ffd0e0; text-shadow: 0 0 16px rgba(255, 93, 143, .7); }
+.wait-lock small { font-size: 13px; color: var(--text-3); }
+.wl-dots { display: flex; gap: 8px; margin-bottom: 4px; }
+.wl-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--ai); box-shadow: 0 0 10px var(--ai); animation: wlDot 1.2s ease-in-out infinite; }
+.wl-dots i:nth-child(2) { animation-delay: .2s; } .wl-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes wlDot { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-6px); opacity: 1; } }
+
+/* Thanh trạng thái mạng */
+.net-bar { position: absolute; left: 50%; top: 12px; z-index: 30; transform: translateX(-50%); max-width: 760px; padding: 10px 22px; border-radius: 14px;
+  font-weight: 800; font-size: 16px; color: #fff3c4; background: rgba(60, 30, 0, .9); border: 1px solid var(--gold); box-shadow: 0 0 24px rgba(255, 201, 64, .45); animation: popIn .25s var(--ease); }
+.net-bar[hidden] { display: none; }
+
+/* Màn kết nối trước trận (dùng khung .pass-cover) */
+.oc-vs { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 16px 0 12px; }
+.oc-p { width: 150px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.oc-p img { width: 112px; height: 136px; object-fit: cover; object-position: 50% 6%; border-radius: 12px; background: radial-gradient(circle at 50% 30%, #17345a, #050d1c); border: 2px solid var(--cyan); box-shadow: 0 0 20px rgba(61, 230, 255, .5); }
+.oc-p.op img { border-color: var(--ai); box-shadow: 0 0 20px rgba(255, 93, 143, .5); }
+.oc-p b { margin-top: 6px; font-size: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-p small { font-size: 12px; color: var(--text-3); }
+.oc-x { font: italic 900 34px var(--font); color: var(--magenta); text-shadow: 0 0 18px var(--magenta); }
+.oc-card .pc-hint { min-height: 20px; }
+.oc-spin { width: 54px; height: 54px; margin: 16px auto; border-radius: 50%; border: 4px solid rgba(61, 230, 255, .18); border-top-color: var(--cyan); animation: ocSpin .9s linear infinite; }
+@keyframes ocSpin { to { transform: rotate(360deg); } }
+
+/* Màn kết quả Online */
+.ol-sync h3 { margin: 0 0 6px; }
+.ol-rec { margin: 8px 0 0; font-size: 14px; color: var(--text-2); }
+.ol-rec b { color: var(--text); }
+.ol-save { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 13px; color: #ffc2c8; }
+.ol-save .ic { width: 15px; height: 15px; }
+.ol-save.ok { color: var(--mint); }
+@media (prefers-reduced-motion: reduce) { .wl-dots i, .oc-spin, .tt.low .tt-sec { animation: none; } }

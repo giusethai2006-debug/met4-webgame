@@ -84,6 +84,8 @@
       frames: ['default'], frame: 'default', titles: [], title: '',
       // Đấu trường Leo Rank: điểm, chuỗi thắng, bậc đã nhận thưởng, 3 đối thủ đang chờ, lượt Làm mới trong ngày
       arena: { pts: 0, streak: 0, best: 0, wins: 0, losses: 0, ranks: [0], opps: [], refreshDay: null, refreshUsed: 0, pending: null },
+      // Solo 1v1 Online: thành tích + phòng đã nhận thưởng (chống nhận 2 lần) + số trận có thưởng trong ngày `day`
+      pvpOnline: { wins: 0, losses: 0, draws: 0, rooms: [], day: null, rewarded: 0 },
       // Nhiệm vụ Hàng ngày: bộ đếm của ngày `day`, nhiệm vụ đã nhận, mốc ngày đã nhận
       quests: { day: null, prog: { adv: 0, arena: 0, ctump: 0, box: 0 }, claimed: [], miles: [] },
       ach: [], // id Thành tựu đã nhận thưởng
@@ -149,6 +151,11 @@
     ar.opps = Array.isArray(ar.opps) ? ar.opps.filter(o => o && typeof o === 'object' && D.cells.some(c => c.code === o.cell)) : [];
     if (!ar.pending || typeof ar.pending !== 'object') ar.pending = null;
     out.arena = ar;
+    const po = { ...d.pvpOnline, ...(p.pvpOnline || {}) };
+    for (const k of ['wins', 'losses', 'draws', 'rewarded']) po[k] = num(po[k]);
+    po.rooms = strList(po.rooms).slice(-50);
+    po.day = typeof po.day === 'string' ? po.day : null;
+    out.pvpOnline = po;
     const qs = p.quests || {};
     out.quests = { day: typeof qs.day === 'string' ? qs.day : null,
       prog: Object.fromEntries(Object.keys(d.quests.prog).map(k => [k, num((qs.prog || {})[k])])),
@@ -837,6 +844,27 @@
     achState, achStat, achClaimable, claimAch,
     /* Thắng Đấu tự do (không qua Trạm / Đấu trường) — vẫn tính vào Thành tựu. */
     recordWin() { noteWin(); save(); },
+    /* Chốt 1 trận Solo 1v1 Online. outcome 'win' | 'lose' | 'draw'. Mỗi phòng chỉ tính 1 lần (tải lại trang không nhận lại);
+       thưởng ATP/EXP cho tối đa PVP_ONLINE.dailyCap trận mỗi ngày. Trả về { dup, capped, atp, exp, levelUps, left }. */
+    pvpOnlineResult(roomId, outcome, opts = {}) {
+      const P = CT().PVP_ONLINE, po = profile.pvpOnline, day = todayStr();
+      if (!roomId || po.rooms.includes(roomId)) return { dup: true, atp: 0, exp: 0, levelUps: 0, capped: false, left: 0 };
+      if (po.day !== day) { po.day = day; po.rewarded = 0; }
+      po.rooms = [...po.rooms, roomId].slice(-50);
+      if (outcome === 'win') { po.wins += 1; noteWin(); } else if (outcome === 'lose') po.losses += 1; else po.draws += 1;
+      const base = P[outcome] || P.lose, capped = po.rewarded >= P.dailyCap;
+      const out = { dup: false, capped, atp: 0, exp: 0, levelUps: 0 };
+      if (!capped && !opts.noReward) { // đầu hàng / bỏ trận: không có thưởng an ủi
+        po.rewarded += 1;
+        const bonus = battleBonusOf();
+        out.atp = base.atp + Math.round(base.atp * bonus.atp);
+        out.exp = base.exp + Math.round(base.exp * bonus.exp);
+        out.levelUps = applyReward({ atp: out.atp, exp: out.exp }).levelUps;
+      }
+      out.left = Math.max(0, P.dailyCap - po.rewarded);
+      save();
+      return out;
+    },
     /* ---------- Đấu trường ---------- */
     arenaUnlocked, rankIndex, arenaOpps, refreshOpps, refreshLeft, arenaResult,
     takeArenaPending() { const p = profile.arena.pending; if (p) { profile.arena.pending = null; save(); } return p; },

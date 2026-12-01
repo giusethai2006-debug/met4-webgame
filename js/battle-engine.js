@@ -10,8 +10,12 @@
   const GAN = 'M4-TB01', CO = 'M4-TB02', TK = 'M4-TB03', UT = 'M4-TB04';
   const HC = 'B-01', STORM = 'B-02', FATTY = 'B-03';
 
-  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const pick = a => a[Math.floor(Math.random() * a.length)];
+  /* Nguồn ngẫu nhiên của LUẬT CHƠI. Đấu Online: thay bằng bộ sinh có hạt giống chung (mulberry32) để hai máy
+     xáo bài / rút hỏng / bỏ ngẫu nhiên y hệt nhau — chỉ cần truyền hành động, không cần truyền trạng thái. */
+  let rnd = Math.random;
+  const seeded = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
   const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const isGreen = d => d.color === 'Xanh lá';
   const isYellow = d => (d.color || '').startsWith('Vàng');
@@ -26,6 +30,7 @@
     render() {}, log() {}, fx() {}, toast() {}, shake() {}, bossWarn: async () => {}, passDevice: async () => {},
     flash: async () => {}, flashEnd: async () => {}, choose: async (s, t, opts) => opts.find(o => !o.disabled)?.value,
     chooseCards: async (t, list, n) => list.slice(0, n), bossIntro: async () => {}, bossResult: async () => {}, end() {},
+    turnStart() {}, // Đấu Online: bắt đầu lượt của 1 bên (UI chạy đồng hồ 45 giây)
   };
 
   /* ---------- Bộ bài AI theo Trạm ---------- */
@@ -51,11 +56,15 @@
   /* ---------- Trạng thái trận ---------- */
   /* Chế độ Đấu 2 Người (G.pvp): không có AI. Bên ĐANG ĐI luôn được đặt ở G.p (nửa dưới màn hình) — đầu mỗi lượt
      engine hoán đổi G.p ↔ G.a sau màn che chuyền máy (H.passDevice). G.first/G.second giữ thứ tự lượt cố định. */
+  /* Chế độ Đấu Online (G.online): G.p luôn là người chơi trên MÁY NÀY, G.a là đối thủ ở máy kia (s.remote).
+     Chủ phòng đi trước (G.first). Lựa chọn của bên đối thủ (hộp chọn, bỏ bài) đọc từ mạng qua G.net.recv(),
+     lựa chọn của mình gửi đi qua G.net.send() — hai máy luôn đi cùng một nhánh. */
   let G = null;
   const other = s => (s === G.p ? G.a : G.p);
-  const isAI = s => !G.pvp && s === G.a;
-  const who = s => (G.pvp ? s.label : s === G.p ? 'Bạn' : `AI ${s.cell.name}`);
-  const nameOf = s => (G.pvp ? s.label : s === G.p ? 'bạn' : `AI ${s.cell.name}`);
+  const isAI = s => !G.pvp && !G.online && s === G.a;
+  const isRemote = s => !!(G.online && s.remote);
+  const who = s => (G.pvp ? s.label : s === G.p ? 'Bạn' : G.online ? s.label : `AI ${s.cell.name}`);
+  const nameOf = s => (G.pvp ? s.label : s === G.p ? 'bạn' : G.online ? s.label : `AI ${s.cell.name}`);
   const log = (html, cls = '') => H.log(html, cls);
 
   function makeSide(key, cellCode, deckCodes, { hp = 0, apStart = 0 } = {}) {
@@ -121,7 +130,7 @@
     for (let i = 0; i < n; i++) {
       refill(s);
       const c = s.deck.pop(); if (!c) break;
-      if (hasTox(s, 'M4-46') && Math.random() < 0.5) { s.grave.push(c); log(`Đột Biến Gen: lá rút của ${nameOf(s)} bị hỏng, rơi vào Mộ.`, 'bad'); continue; }
+      if (hasTox(s, 'M4-46') && rnd() < 0.5) { s.grave.push(c); log(`Đột Biến Gen: lá rút của ${nameOf(s)} bị hỏng, rơi vào Mộ.`, 'bad'); continue; }
       c.fresh = true; s.hand.push(c); got++;
     }
     if (got && !quiet) log(`${who(s)} rút ${got} lá.`);
@@ -130,7 +139,7 @@
   const discardCard = (s, c) => { const i = s.hand.indexOf(c); if (i >= 0) { s.hand.splice(i, 1); s.grave.push(c); } };
   function discardRandom(s, n, src) {
     let k = 0;
-    for (; k < n && s.hand.length; k++) s.grave.push(s.hand.splice(Math.floor(Math.random() * s.hand.length), 1)[0]);
+    for (; k < n && s.hand.length; k++) s.grave.push(s.hand.splice(Math.floor(rnd() * s.hand.length), 1)[0]);
     if (k) log(`${src}: ${nameOf(s)} bỏ ${k} lá ngẫu nhiên vào Mộ.`, s === G.p ? 'bad' : 'good');
   }
 
@@ -273,6 +282,13 @@
   /* ---------- Lựa chọn (người chơi hỏi qua UI, AI tự chọn theo điểm) ---------- */
   async function ask(s, title, options) {
     const opts = options.filter(Boolean);
+    if (G.online) {
+      if (isRemote(s)) { const m = await G.net.recv('choose'); const v = m && m.v; return opts.some(o => o.value === v && !o.disabled) ? v : null; }
+      let v = null;
+      try { v = await H.choose(title, opts); } catch { v = null; }
+      G.net.send('choose', { v: v ?? null });
+      return v;
+    }
     if (!isAI(s)) return H.choose(title, opts);
     const ok = opts.filter(o => !o.disabled);
     ok.sort((x, y) => (y.ai || 0) - (x.ai || 0));
@@ -399,7 +415,7 @@
       play: async (s, o) => {
         const sh = lowest(lipidSh(o).filter(z => !z.guard));
         if (sh) await breakShield(o, sh, { byEnemy: true });
-        if (o.hand.length) { const st = o.hand.splice(Math.floor(Math.random() * o.hand.length), 1)[0]; s.hand.push(st); log(`Phospholipase: ${who(s)} rút trộm 1 lá của ${nameOf(o)}.`, s === G.p ? 'good' : 'bad'); }
+        if (o.hand.length) { const st = o.hand.splice(Math.floor(rnd() * o.hand.length), 1)[0]; s.hand.push(st); log(`Phospholipase: ${who(s)} rút trộm 1 lá của ${nameOf(o)}.`, s === G.p ? 'good' : 'bad'); }
       },
       ai: (s, o) => 5 + (lipidSh(o).length ? 2 : 0),
     },
@@ -498,13 +514,13 @@
 
   /* ---------- Đánh 1 lá ---------- */
   async function playCard(s, c) {
-    const why = playBlock(s, c); if (why) { if (!isAI(s)) H.toast(why); return false; }
+    const why = playBlock(s, c); if (why) { if (!isAI(s) && !isRemote(s)) H.toast(why); return false; }
     const o = other(s), d = c.def, cost = costOf(s, c), wasRna = isYellow(d) && s.f.rna;
     const i = s.hand.indexOf(c); if (i >= 0) s.hand.splice(i, 1);
     s.ap -= cost;
     const atk = isAttack(d);
     log(`${who(s)} ${atk ? 'ném' : 'đánh'} <b>${esc(d.name)}</b>${cost ? ` (−${cost} AP)` : ''}${atk ? ` vào ${nameOf(o)}` : ''}.`, 'sys');
-    await H.flash(c, s, atk ? `${who(s)} ném ${d.name} → ${G.pvp ? o.label : s === G.p ? `AI ${o.cell.name}` : 'Bạn'}` : `${who(s)} đánh ${d.name}`);
+    await H.flash(c, s, atk ? `${who(s)} ném ${d.name} → ${G.pvp || G.online ? (o === G.p ? 'Bạn' : o.label) : s === G.p ? `AI ${o.cell.name}` : 'Bạn'}` : `${who(s)} đánh ${d.name}`);
     const x = { keep: false };
     const res = await EFFECTS[d.code].play(s, o, c, x);
     await H.flashEnd();
@@ -588,11 +604,12 @@
     if (drunk) { discardRandom(s, 1, 'Say xỉn'); removeTox(s, drunk, 'hết tác dụng'); }
     H.render();
     // Cảnh báo sớm: Đồng hồ Sinh học về mốc 1 → Boss giáng đòn cuối vòng này (mọi chu kỳ 3 hoặc 4 lượt)
-    if (!isAI(s) && G.clock === 1) {
+    if (!isAI(s) && !isRemote(s) && G.clock === 1) {
       const bc = G.boss();
-      log(`CẢNH BÁO: <b>${esc(BOSS_BY[bc].name)}</b> giáng đòn cuối ${G.pvp ? 'vòng' : 'lượt'} này — dựng Khiên hoặc giữ Enzyme khắc chế trên tay!`, 'boss');
+      log(`CẢNH BÁO: <b>${esc(BOSS_BY[bc].name)}</b> giáng đòn cuối ${G.pvp || G.online ? 'vòng' : 'lượt'} này — dựng Khiên hoặc giữ Enzyme khắc chế trên tay!`, 'boss');
       H.bossWarn(BOSS_BY[bc], BOSS_RULE[bc]);
     }
+    if (G.online) H.turnStart(s);
     if (isAI(s)) {
       try { await aiTurn(s); } catch (err) { console.error(err); log('AI gặp sự cố — tự kết thúc lượt.', 'sys'); }
       await endTurn(s);
@@ -606,7 +623,14 @@
     if (s.hand.length > max) {
       const n = s.hand.length - max;
       let drop = null;
-      if (!isAI(s)) { try { drop = await H.chooseCards(`Tay bài vượt giới hạn — bỏ ${n} lá vào Mộ (tối đa ${max})`, [...s.hand], n); } catch { drop = null; } }
+      if (isRemote(s)) {
+        const m = await G.net.recv('cards'), ids = (m && Array.isArray(m.uids)) ? m.uids : [];
+        drop = ids.map(id => s.hand.find(c => c.uid === id)).filter(Boolean);
+        if (new Set(drop).size !== drop.length) drop = null;
+      } else if (!isAI(s)) {
+        try { drop = await H.chooseCards(`Tay bài vượt giới hạn — bỏ ${n} lá vào Mộ (tối đa ${max})`, [...s.hand], n); } catch { drop = null; }
+        if (G.online) G.net.send('cards', { uids: Array.isArray(drop) ? drop.map(c => c.uid) : null });
+      }
       // Lựa chọn không hợp lệ / bị hủy → tự bỏ các lá giá trị thấp nhất để luồng lượt luôn chạy tiếp.
       if (!drop || drop.length !== n || drop.some(c => !s.hand.includes(c))) drop = [...s.hand].sort((a, b) => aiValue(s, a) - aiValue(s, b)).slice(0, n);
       drop.forEach(c => discardCard(s, c));
@@ -643,15 +667,16 @@
     H.shake('boss');
     const report = [];
     G.bossing = true;
-    try { for (const s of [G.p, G.a]) report.push(await bossHit(s, code, rule, dmg)); } finally { G.bossing = false; }
+    try { for (const s of [G.first, G.second]) report.push(await bossHit(s, code, rule, dmg)); } finally { G.bossing = false; }
     // Hậu quả môi trường cho vòng kế
     if (code === FATTY) G.env.fattyRound = G.round + 1;
     if (code === HC) G.env.hcRound = G.round + 1;
-    if (code === STORM) for (const s of [G.p, G.a]) for (const sh of s.shields.filter(z => z.zone === 'dna' && !z.guard)) await breakShield(s, sh, { byEnemy: true });
+    if (code === STORM) for (const s of [G.first, G.second]) for (const sh of s.shields.filter(z => z.zone === 'dna' && !z.guard)) await breakShield(s, sh, { byEnemy: true });
     H.render();
     await H.bossResult(boss, report);
     if (checkEnd()) return;
     G.bossIdx += 1;
+    G.boss(); // bốc Boss kế tiếp NGAY (không đợi lúc giao diện vẽ lại) — Đấu Online cần thứ tự ngẫu nhiên cố định
   }
   async function bossHit(s, code, rule, dmg) {
     const r = { side: s.key, name: who(s), counter: '', absorbed: 0, hp: 0, status: '' };
@@ -728,6 +753,17 @@
     const pd = G.p.hp <= 0, ad = G.a.hp <= 0;
     if (!pd && !ad) return false;
     G.over = true; G.turn = null;
+    if (G.online) {
+      // Hai máy cùng tính ra một kết quả: cùng gục → bên còn HP cao hơn thắng; bằng nhau = hòa.
+      const me = G.p, op = G.a;
+      const winner = me.hp > op.hp ? me : op.hp > me.hp ? op : null;
+      log(winner === me ? `${esc(op.label)} sụp đổ — <b>BẠN THẮNG!</b>` : winner ? `Tế bào của bạn sụp đổ — <b>${esc(op.label)} THẮNG.</b>` : 'Cả hai Tế bào cùng sụp đổ — HÒA!', winner === me ? 'good' : winner ? 'bad' : 'sys');
+      me.hp = Math.max(0, me.hp); op.hp = Math.max(0, op.hp);
+      H.render();
+      setTimeout(() => H.end({ online: true, reason: 'hp', outcome: winner === me ? 'win' : winner ? 'lose' : 'draw', round: G.round,
+        hp: me.hp, hpMax: me.hpMax, aiHp: op.hp, aiHpMax: op.hpMax }), 600);
+      return true;
+    }
     if (G.pvp) {
       // Cả hai cùng về 0 trong 1 đòn (Boss) → bên còn nhiều HP hơn thắng; bằng nhau = hòa.
       const A = G.first, Z = G.second;
@@ -751,6 +787,8 @@
   /* cfg: { playerCell, deck:[mã], aiCell, aiDeck?:[mã], bosses:[mã] | 'random', station? }
      Đấu 2 Người: thêm pvp:true, names:[tên NC1, tên NC2] (aiCell/aiDeck = Người chơi 2; không áp luật AI). */
   async function start(cfg) {
+    if (cfg.online) return startOnline(cfg);
+    rnd = Math.random;
     const bossList = cfg.bosses, pvp = !!cfg.pvp, rl = pvp ? {} : cfg.rules || {};
     G = {
       round: 1, clock: cfg.bossEvery || 4, bossEvery: cfg.bossEvery || 4, rules: rl, strikes: 0, bossIdx: 0, over: false, turn: null, env: {}, cfg, pvp,
@@ -775,10 +813,47 @@
     await beginTurn(G.p);
   }
 
+  /* Đấu Online. cfg: { online:true, seed, local:'host'|'guest', net:{send(t,d), recv(t)},
+       host:{name, cell, deck:[mã]}, guest:{...} }. Hai máy dựng trận theo CÙNG một thứ tự (chủ phòng trước, khách sau)
+     với cùng hạt giống → cọc bài, mã uid từng lá và mọi lần rút ngẫu nhiên trùng khớp. Chỉ khác chỗ ngồi hiển thị. */
+  async function startOnline(cfg) {
+    rnd = seeded(cfg.seed);
+    uidSeq = 1;
+    cfg.bosses = 'random'; // giao diện đọc cfg.bosses để ghi "xoay vòng"
+    const hs = makeSide('p', cfg.host.cell, cfg.host.deck), gs = makeSide('a', cfg.guest.cell, cfg.guest.deck);
+    hs.label = cfg.host.name; gs.label = cfg.guest.name;
+    const meHost = cfg.local === 'host', me = meHost ? hs : gs, op = meHost ? gs : hs;
+    me.key = 'p'; op.key = 'a'; op.remote = true;
+    G = {
+      round: 1, clock: 4, bossEvery: 4, rules: {}, strikes: 0, bossIdx: 0, over: false, turn: null, env: {}, cfg, pvp: false,
+      online: true, net: cfg.net, p: me, a: op, first: hs, second: gs, bossSeq: [],
+    };
+    G.boss = () => {
+      while (G.bossSeq.length <= G.bossIdx) G.bossSeq.push(pick(Object.keys(BOSS_RULE)));
+      return G.bossSeq[G.bossIdx];
+    };
+    G.boss(); // bốc trước Boss đầu tiên ngay lúc dựng trận (cùng vị trí trong chuỗi ngẫu nhiên ở cả hai máy)
+    draw(hs, 5, true); draw(gs, 5, true);
+    me.hand.forEach(c => { c.fresh = false; });
+    log(`<b>${esc(me.label)}</b> (Bạn · ${esc(me.cell.name)}) đối đầu <b>${esc(op.label)}</b> (${esc(op.cell.name)}) — Solo 1v1 Online. Bên nào về 0 HP trước sẽ thua.`, 'sys');
+    log(`<b>${esc(hs.label)}</b> (chủ phòng) đi trước. Mỗi lượt có ${cfg.turnSec || 45} giây.`, 'sys');
+    log(`Boss Môi trường <b>${esc(BOSS_BY[G.boss()].name)}</b> giáng đòn lên cả hai bên cuối mỗi 4 lượt (xoay vòng ngẫu nhiên).`, 'boss');
+    H.render();
+    await beginTurn(G.first);
+  }
+  /* Dấu vân tay trạng thái (so khớp hai máy khi kết thúc lượt — phát hiện lệch đồng bộ). */
+  function fingerprint() {
+    if (!G) return '';
+    const side = s => [s.hp, s.ap, s.deck.length, s.hand.map(c => c.uid).join('.'), s.grave.length, s.shields.map(x => x.uid + ':' + x.dur).join('.'), s.toxins.length, s.traps.length].join('|');
+    return [G.round, G.clock, side(G.first), side(G.second)].join('#');
+  }
+  /* Kết thúc trận từ bên ngoài engine (đầu hàng, mất kết nối): khóa mọi thao tác. */
+  function halt() { if (G) { G.over = true; G.turn = null; } }
+
   window.MET4Battle = {
     H, start, get G() { return G; }, BY, CELL_BY, BOSS_BY, BOSS_RULE, RED, AI_DECKS, expand,
     costOf, playBlock, playCard, payFee, canActive, useActive, endTurn, toxRule, toxLife, handMax, redDmg,
-    isRed, isGreen, isYellow, isAttack, ZONE_NAME, passivesOn, rule,
+    isRed, isGreen, isYellow, isAttack, ZONE_NAME, passivesOn, rule, fingerprint, halt,
     endPlayerTurn: () => (G && G.turn === G.p ? endTurn(G.p) : null),
   };
 })();

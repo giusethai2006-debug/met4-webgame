@@ -12,10 +12,11 @@
   const G = () => B.G;
   let uiBusy = false, mode = null, station = null, arena = null; // arena = đối thủ Đấu trường {diff, name, cell, hp, ap}
   let pvp = null; // Đấu 2 Người cùng máy: cấu hình met4.battle.pvp
+  let online = null; // Solo 1v1 Online: { room, role, code, me:{id,name}, opp:{id,name}, link }
   const PVP_KEY = 'met4.battle.pvp';
-  const backURL = () => (station ? 'index.html#adventure' : arena ? 'index.html#arena' : pvp ? (S.arenaUnlocked() ? 'index.html#arena-pvp' : 'index.html#pvp') : 'index.html');
+  const backURL = () => (online ? 'index.html#arena-online' : station ? 'index.html#adventure' : arena ? 'index.html#arena' : pvp ? (S.arenaUnlocked() ? 'index.html#arena-pvp' : 'index.html#pvp') : 'index.html');
   const aiLabel = s => (station && station.aiName) || (arena && arena.name) || s.cell.name;
-  const foe = () => (pvp ? 'đối thủ' : 'AI'); // cách gọi bên nửa trên
+  const foe = () => (online ? online.opp.name : pvp ? 'đối thủ' : 'AI'); // cách gọi bên nửa trên
   const SND = n => window.MET4Audio && window.MET4Audio.sfx(n);
   /* Cloud Save: ép lưu ngay (kết thúc trận) / chờ lưu xong rồi mới rời trang (tối đa 4 giây, không chặn khi mất mạng). */
   const cloudSave = ms => (window.MET4Cloud ? window.MET4Cloud.flush(ms) : Promise.resolve(true));
@@ -95,6 +96,11 @@
     modal.hidden = true; mbox.innerHTML = '';
     if (lastFocus && lastFocus.isConnected) lastFocus.focus();
   }
+  /* Đóng modal đang chờ trả lời và báo "không chọn" (null) cho engine — dùng khi hết giờ lượt / kết thúc trận Online. */
+  function dismissModal() {
+    if (pending) { const p = pending; pending = null; p(); }
+    if (!modal.hidden) closeModal();
+  }
 
   B.H.choose = (title, opts) => new Promise(res => {
     const box = openModal(`<h3 id="m-title">${esc(title)}</h3><div class="opts">${opts.map((o, i) =>
@@ -107,6 +113,7 @@
   });
   /* Bỏ bài khi đầy tay: chỉ đóng khi chọn đủ n lá. Nếu bị đóng bất thường → trả null, engine tự bỏ lá kém giá trị nhất. */
   B.H.chooseCards = (title, list, n) => new Promise(res => {
+    if (online && online.timedOut) { res(null); return; } // hết giờ lượt Online → engine tự bỏ lá kém giá trị nhất
     const sel = new Set();
     const box = openModal(`<h3 id="m-title">${esc(title)}</h3><p>Chọn đúng ${n} lá rồi bấm nút bên dưới — lượt sẽ tự kết thúc.</p>
       <div class="pick-grid">${list.map((c, i) => `<button class="pick" data-i="${i}" aria-pressed="false" aria-label="${esc(c.def.name)}"><img src="images/${esc(c.def.image)}" alt=""></button>`).join('')}</div>
@@ -282,7 +289,7 @@
     const on = B.passivesOn(s);
     return `<div class="cb-top">
         <div class="cb-portrait" data-zoom="cell:${s.key}">${cardImg(s.cell)}</div>
-        <div class="cb-id"><span class="cb-who">${pvp ? `${esc(s.label)}${me ? ' · đang đi' : ''}` : me ? 'Bạn' : 'AI đối thủ'}</span><span class="cb-name">${esc(me || pvp ? s.cell.name : aiLabel(s))}</span>
+        <div class="cb-id"><span class="cb-who">${online ? (me ? `Bạn · ${esc(s.label)}` : `Đối thủ · ${esc(s.label)}`) : pvp ? `${esc(s.label)}${me ? ' · đang đi' : ''}` : me ? 'Bạn' : 'AI đối thủ'}</span><span class="cb-name">${esc(me || pvp || online ? s.cell.name : aiLabel(s))}</span>
           <span class="cb-hpnum" aria-label="HP ${s.hp} trên ${s.hpMax}">${Math.max(0, s.hp)}<small>/${s.hpMax} HP</small></span></div>
       </div>
       <div class="hpbar ${pct <= 30 ? 'low' : pct <= 60 ? 'mid' : ''}" role="meter" aria-label="HP" aria-valuemin="0" aria-valuemax="${s.hpMax}" aria-valuenow="${Math.max(0, s.hp)}"><i style="width:${pct}%"></i></div>
@@ -356,6 +363,17 @@
 
     const tb = $('#turn-banner');
     tb.className = 'turn-banner ' + (g.over ? '' : g.turn === g.a ? 'ai' : 'me');
+    if (online) {
+      tb.innerHTML = `<small>LƯỢT ${g.round} · SOLO 1V1 ONLINE · PHÒNG ${esc(online.code)}</small>
+        <b>${g.over ? 'Trận đấu kết thúc' : g.turn === g.a ? `Đang chờ lượt của ${esc(g.a.label)}…` : g.turn === g.p ? 'Lượt của bạn' : 'Đang chuyển lượt…'}</b>
+        ${!g.over && g.turn ? `<span class="tt" aria-hidden="true"><span class="tt-bar"><i></i></span><em class="tt-sec"></em></span>` : ''}`;
+      const wl = $('#wait-lock');
+      if (wl) {
+        wl.hidden = g.over || g.turn !== g.a;
+        if (!wl.hidden) wl.innerHTML = `<span class="wl-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>Đang chờ lượt của ${esc(g.a.label)}…</b><small>Tay bài tạm khóa · đối thủ có ${C.PVP_ONLINE.turnSec} giây mỗi lượt</small>`;
+      }
+      onlineTick();
+    } else
     tb.innerHTML = `<small>LƯỢT ${g.round}${station ? ` · TRẠM ${station.n}` : arena ? ` · ĐẤU TRƯỜNG · ${esc(C.ARENA.DIFF[arena.diff].label.toUpperCase())}` : pvp ? ' · ĐẤU 2 NGƯỜI' : ' · ĐẤU TỰ DO'}</small>${g.rules && station && station.ruleText ? `<span class="rule-tags">${station.ruleText.map(x => `<span>${esc(x)}</span>`).join('')}</span>` : ''}<b>${g.over ? 'Trận đấu kết thúc' : g.turn === g.a ? `AI ${esc(g.a.cell.name)} đang hành động…` : g.turn === g.p ? (pvp ? `Lượt của ${esc(g.p.label)}` : 'Lượt của bạn') : pvp ? 'Chuyền máy…' : 'Đang chuyển lượt…'}</b>`;
 
     const clock = $('#bio-clock');
@@ -452,7 +470,7 @@
     if (pb) pb.addEventListener('click', () => {
       close();
       const gg = G(), cc = gg.p.hand.find(x => x.uid === +a);
-      if (cc && gg.turn === gg.p && !gg.over) act(() => B.playCard(gg.p, cc));
+      if (cc && gg.turn === gg.p && !gg.over) doPlay(cc);
     });
     // Engine thay modal (vd. phản đòn giữa lượt AI) → khung chi tiết coi như đã đóng
     new MutationObserver((_, ob) => { if (!box.isConnected) { detailOpen = false; ob.disconnect(); } }).observe(mbox, { childList: true });
@@ -522,7 +540,7 @@
     const g = G(), c = g.p.hand.find(x => x.uid === +pop.dataset.uid);
     if (b.dataset.pop === 'x' || !c) { hidePop(); return; }
     if (b.dataset.pop === 'info') { openDetail(`hand:${c.uid}`); return; }
-    act(() => B.playCard(g.p, c));
+    doPlay(c);
   });
 
   stage.addEventListener('click', e => {
@@ -544,14 +562,14 @@
       if (g.turn !== g.p || uiBusy) { toast('Chỉ gỡ được trong lượt của bạn.'); return; }
       act(async () => {
         const v = await B.H.choose(`Gỡ ${tox.card.def.name}?`, [{ label: `Trả ${tox.fee} AP để gỡ`, sub: B.toxRule(tox), value: 1, disabled: g.p.ap < tox.fee }]);
-        if (v) B.payFee(g.p, tox);
+        if (v) await doFee(tox);
       });
       return;
     }
     const gr = e.target.closest('[data-grave]');
     if (gr) {
       const s = g[gr.dataset.grave];
-      openModal(`<h3 id="m-title">Mộ bài ${pvp ? `của ${esc(s.label)}` : s === g.p ? 'của bạn' : 'của AI'} (${s.grave.length})</h3>
+      openModal(`<h3 id="m-title">Mộ bài ${online ? `của ${s === g.p ? 'bạn' : esc(s.label)}` : pvp ?`của ${esc(s.label)}` : s === g.p ? 'của bạn' : 'của AI'} (${s.grave.length})</h3>
         <div class="pick-grid">${s.grave.map(c => `<span class="pick" data-zoom="card:${c.code}"><img src="images/${esc(c.def.image)}" alt="${esc(c.def.name)}"></span>`).join('') || '<p>Trống.</p>'}</div>
         <div class="m-actions"><button class="btn btn-primary" data-close data-autofocus>Đóng</button></div>`);
       mbox.querySelector('[data-close]').addEventListener('click', closeModal);
@@ -567,9 +585,10 @@
     if (detailOpen) { detailOpen = false; closeModal(); return; }
     if (!pop.hidden) { hidePop(); return; }
   });
-  $('#btn-end').addEventListener('click', () => act(() => B.endPlayerTurn()));
-  $('#btn-active').addEventListener('click', () => act(() => B.useActive(G().p)));
+  $('#btn-end').addEventListener('click', () => doEnd(false));
+  $('#btn-active').addEventListener('click', () => doActive());
   $('#btn-quit').addEventListener('click', () => {
+    if (online) { onlineQuit(); return; }
     const g = G();
     const back = () => leave(backURL());
     if (!g || g.over) return back();
@@ -601,6 +620,7 @@
   }
 
   B.H.end = res => {
+    if (res.online) return concludeOnline(res.outcome, 'hp', res);
     if (res.pvp) return showPvpResult(res);
     const out = { station: station ? station.n : 0, arena: arena ? arena.diff : '', win: res.win, at: Date.now() };
     const chips = [];
@@ -690,6 +710,405 @@
     box.querySelector('#r-again').addEventListener('click', () => leave());
   }
 
+  /* =====================================================================
+     SOLO 1v1 ONLINE · battle.html?mode=pvp&room=MÃ&role=host|guest
+     Lockstep: hai máy chạy cùng engine với cùng hạt giống; chỉ gửi HÀNH ĐỘNG qua Realtime Broadcast (js/pvp.js):
+       play {uid} · fee {uid} · active · end {fp, auto} · choose {v} · cards {uids} · surrender
+     Máy nhận tái hiện lại đúng hành động đó (kèm hoạt ảnh Hologram) ở bên đối thủ (nửa trên).
+     Presence: đối thủ rời kênh quá PVP_ONLINE.leaveSec giây → xử thắng. Đồng hồ turnSec giây/lượt, hết giờ tự kết thúc lượt.
+     ===================================================================== */
+  const PO = C.PVP_ONLINE;
+  const ENTER_KEY = 'met4.pvp.entered'; // sessionStorage: id phòng đã vào sân — tải lại giữa trận = rời trận
+  let startGate = null;
+  let chain = new Promise(r => { startGate = r; }); // hàng đợi tuần tự cho mọi hành động (mở khi trận bắt đầu)
+  const enqueue = fn => (chain = chain.then(fn).catch(err => { console.error(err); }));
+  const inbox = [], waiters = [];
+  function inboxPush(t, d) {
+    const w = waiters.findIndex(x => x.t === t);
+    if (w >= 0) waiters.splice(w, 1)[0].res(d); else inbox.push({ t, d });
+  }
+  /* Engine chờ lựa chọn của đối thủ (hộp chọn hình thái, bỏ bài khi đầy tay). */
+  function recv(t) {
+    const i = inbox.findIndex(x => x.t === t);
+    if (i >= 0) return Promise.resolve(inbox.splice(i, 1)[0].d);
+    if (!online || online.finished) return Promise.resolve(null);
+    return new Promise(res => waiters.push({ t, res }));
+  }
+
+  /* ----- Hành động của người chơi trên máy này (Online: kiểm tra → gửi → chạy, theo đúng thứ tự hàng đợi) ----- */
+  const myTurnNow = () => { const g = G(); return g && !g.over && g.turn === g.p && !(online && online.finished); };
+  function doPlay(c) {
+    const g = G();
+    if (!online) { act(() => B.playCard(g.p, c)); return; }
+    act(() => enqueue(async () => {
+      if (!myTurnNow() || !g.p.hand.includes(c) || B.playBlock(g.p, c)) return;
+      online.link.send('play', { uid: c.uid });
+      await B.playCard(g.p, c);
+    }));
+  }
+  async function doFee(tox) {
+    const g = G();
+    if (!online) { B.payFee(g.p, tox); return; }
+    await enqueue(async () => {
+      if (!myTurnNow() || !g.p.toxins.includes(tox) || !tox.fee || g.p.ap < tox.fee) return;
+      online.link.send('fee', { uid: tox.uid });
+      B.payFee(g.p, tox);
+    });
+  }
+  function doActive() {
+    const g = G();
+    if (!online) { act(() => B.useActive(g.p)); return; }
+    act(() => enqueue(async () => {
+      if (!myTurnNow() || !B.canActive(g.p)) return;
+      online.link.send('active');
+      await B.useActive(g.p);
+    }));
+  }
+  const endTask = auto => async () => {
+    if (!myTurnNow()) return;
+    online.link.send('end', { fp: B.fingerprint(), auto: !!auto });
+    await B.endTurn(G().p);
+  };
+  function doEnd() {
+    if (!online) { act(() => B.endPlayerTurn()); return; }
+    act(() => enqueue(endTask(false)));
+  }
+  /* Hết giờ: đóng mọi hộp chọn đang mở (engine nhận "không chọn") rồi kết thúc lượt sau hành động đang dở. */
+  function forceEnd() {
+    if (!online || online.timedOut) return;
+    online.timedOut = true;
+    toast(`Hết ${PO.turnSec} giây — tự động kết thúc lượt.`);
+    hidePop(); hideZoom(); detailOpen = false;
+    dismissModal();
+    enqueue(endTask(true)).then(render);
+  }
+
+  /* ----- Gói của đối thủ ----- */
+  let desynced = false;
+  function desync(why) {
+    console.warn('[MET4 PvP] lệch đồng bộ:', why);
+    if (desynced) return;
+    desynced = true;
+    B.H.log(`⚠ Lệch đồng bộ giữa hai máy (${esc(why)}). Trận vẫn tiếp tục; nếu bàn đấu hiển thị bất thường, hãy đầu hàng và tạo phòng mới.`, 'bad');
+    toast('Cảnh báo: hai máy lệch đồng bộ.');
+  }
+  function onMessage(t, d) {
+    if (!online || online.finished) return;
+    if (t === 'choose' || t === 'cards') { inboxPush(t, d); return; }
+    if (t === 'surrender') { concludeOnline('win', 'surrender-opp'); return; }
+    enqueue(() => applyRemote(t, d || {}));
+  }
+  async function applyRemote(t, d) {
+    const g = G(); if (!g || g.over || !online || online.finished) return;
+    const s = g.a;
+    if (g.turn !== s) { desync(`nhận "${t}" ngoài lượt đối thủ`); return; }
+    if (t === 'play') {
+      const c = s.hand.find(x => x.uid === d.uid);
+      if (!c) { desync('không thấy lá bài đối thủ vừa đánh'); return; }
+      await B.playCard(s, c);
+    } else if (t === 'fee') {
+      const tox = s.toxins.find(x => x.uid === d.uid);
+      if (!tox) { desync('không thấy thẻ độc đối thủ vừa gỡ'); return; }
+      await B.H.flash(tox.card, s, `${s.label} trả ${tox.fee} AP gỡ ${tox.card.def.name}`);
+      B.payFee(s, tox);
+      await B.H.flashEnd();
+    } else if (t === 'active') {
+      await B.useActive(s);
+    } else if (t === 'end') {
+      if (d.fp && d.fp !== B.fingerprint()) desync('trạng thái bàn đấu khác nhau lúc kết thúc lượt');
+      if (d.auto) B.H.log(`${esc(s.label)} hết ${PO.turnSec} giây — tự động kết thúc lượt.`, 'sys');
+      await B.endTurn(s);
+    }
+    render();
+  }
+  function onControl(t) {
+    if (!online || online.finished) return;
+    if (t === 'MATCH_READY' && online.role === 'guest') { online.link.control('ACK'); beginMatch(); }
+    else if (t === 'ACK' && online.role === 'host') beginMatch();
+    else if (t === 'NUDGE') {
+      // Máy kia thấy lượt của mình đã quá giờ (tab nền bị trình duyệt hãm đồng hồ) → tự kiểm tra lại ngay
+      const g = G();
+      if (g && !g.over && g.turn === g.p && online.turnOf === g.p && Date.now() >= online.deadline - 1000) forceEnd();
+    }
+  }
+  function onPresence(here) {
+    online.oppHere = here;
+    if (!online.started) { if (here && online.role === 'host') sendReady(); connectStatus(); return; }
+    if (here) { clearTimeout(online.leaveTimer); online.leaveTimer = null; }
+    else if (online.net === 'online' && !online.leaveTimer && !online.finished) {
+      online.leaveAt = Date.now() + PO.leaveSec * 1000;
+      online.leaveTimer = setTimeout(() => {
+        online.leaveTimer = null;
+        if (!online.oppHere && online.net === 'online') concludeOnline('win', 'leave');
+      }, PO.leaveSec * 1000);
+    }
+    netBar();
+  }
+  function onStatus(st) {
+    const was = online.net;
+    online.net = st;
+    if (st !== 'online') { clearTimeout(online.leaveTimer); online.leaveTimer = null; }
+    else if (was === 'offline' && online.started && !online.finished) {
+      // Vừa nối lại: trong lúc mất mạng, đối thủ có thể đã được máy chủ xử thắng
+      window.MET4PvP.roomStatus(online.room.id).then(r => {
+        if (r && r.status === 'finished' && !online.finished) concludeOnline(r.winner_id === online.me.id ? 'win' : r.winner_id ? 'lose' : 'draw', 'server');
+      });
+      if (!online.oppHere) onPresence(false);
+    }
+    if (!online.started) connectStatus();
+    netBar();
+  }
+  function sendReady() {
+    if (online.readyLoop) return;
+    const tick = () => {
+      if (online.started || online.finished) { clearInterval(online.readyLoop); online.readyLoop = null; return; }
+      if (online.oppHere) online.link.control('MATCH_READY');
+    };
+    tick();
+    online.readyLoop = setInterval(tick, 1500);
+  }
+
+  /* ----- Đồng hồ lượt + thanh trạng thái mạng ----- */
+  function onlineTick() {
+    if (!online || !online.started) return;
+    const g = G(); if (!g) return;
+    const total = PO.turnSec * 1000, left = online.deadline - Date.now(), sec = Math.max(0, Math.ceil(left / 1000));
+    const tt = document.querySelector('#turn-banner .tt');
+    if (tt) {
+      tt.classList.toggle('low', sec <= 10);
+      tt.querySelector('i').style.width = Math.max(0, Math.min(100, left / total * 100)) + '%';
+      tt.querySelector('.tt-sec').textContent = `${sec}s`;
+    }
+    netBar();
+    if (g.over || online.finished || !g.turn || online.turnOf !== g.turn) return; // lượt mới chưa bấm giờ (turnStart chạy sau lần vẽ đầu)
+    if (g.turn === g.p) {
+      if (left <= 0) forceEnd();
+      else if (sec <= 5 && sec !== online.beep) { online.beep = sec; SND('click'); }
+    } else if (g.turn === g.a && online.net === 'online') {
+      // Đối thủ quá giờ mà chưa có gói kết thúc lượt → nhắc máy họ; quá lâu nữa → xử thắng vì treo trận
+      if (left < -8000 && online.nudged === 0) { online.nudged = 1; online.link.control('NUDGE'); }
+      else if (left < -30000 && online.nudged === 1) { online.nudged = 2; online.link.control('NUDGE'); }
+      else if (left < -60000 && online.nudged === 2) concludeOnline('win', 'afk');
+    }
+  }
+  B.H.turnStart = s => {
+    if (!online) return;
+    online.deadline = Date.now() + PO.turnSec * 1000; online.turnOf = s;
+    online.timedOut = false; online.nudged = 0; online.beep = 0;
+    if (s === G().p) { SND('flip'); toast(`Tới lượt bạn — ${PO.turnSec} giây!`); }
+  };
+  function netBar() {
+    const el = $('#net-bar'); if (!el || !online) return;
+    let msg = '';
+    if (online.started && !online.finished) {
+      if (online.net !== 'online') msg = 'Mất kết nối máy chủ — đang nối lại…';
+      else if (!online.oppHere) msg = online.leaveTimer
+        ? `${online.opp.name} mất kết nối — xử thắng sau ${Math.max(0, Math.ceil((online.leaveAt - Date.now()) / 1000))} giây`
+        : `${online.opp.name} mất kết nối…`;
+    }
+    el.hidden = !msg;
+    if (msg && el.textContent !== msg) el.textContent = msg;
+  }
+
+  /* ----- Màn kết nối trước trận ----- */
+  const avatarImg = code => {
+    const c = CELL_BY[code], slug = c.image.replace(/^cell_/, '').replace(/\.(jpe?g|png)$/i, '');
+    return `<img src="images/avatar_${esc(slug)}.png" alt="${esc(c.name)}" onerror="this.onerror=null;this.src='images/${esc(c.image)}'">`;
+  };
+  function showConnect(title) {
+    const sd = online.sides;
+    cover.style.setProperty('--pc', '#3de6ff');
+    cover.innerHTML = `<div class="pc-grid" aria-hidden="true"></div><div class="pc-scan" aria-hidden="true"></div>
+      <div class="pc-card oc-card" role="dialog" aria-modal="true" aria-labelledby="pc-title">
+        <span class="pc-corner tl"></span><span class="pc-corner tr"></span><span class="pc-corner bl"></span><span class="pc-corner br"></span>
+        <small class="pc-eyebrow">SOLO 1V1 ONLINE · PHÒNG ${esc(online.code)}</small>
+        ${sd ? `<div class="oc-vs">
+          <div class="oc-p me">${avatarImg((online.role === 'host' ? sd.host : sd.guest).cell)}<b>${esc(online.me.name)}</b><small>Bạn · ${esc(CELL_BY[(online.role === 'host' ? sd.host : sd.guest).cell].name)}</small></div>
+          <span class="oc-x">VS</span>
+          <div class="oc-p op">${avatarImg((online.role === 'host' ? sd.guest : sd.host).cell)}<b>${esc(online.opp.name)}</b><small>${esc(CELL_BY[(online.role === 'host' ? sd.guest : sd.host).cell].name)}</small></div>
+        </div>` : '<div class="oc-spin" aria-hidden="true"></div>'}
+        <h2 id="pc-title">${esc(title)}</h2>
+        <p class="pc-hint" id="oc-status" aria-live="polite"></p>
+        <button class="btn btn-ghost" type="button" id="oc-leave">${icon('i-back')} Hủy &amp; về Đấu trường</button>
+      </div>`;
+    showCover();
+    cover.querySelector('#oc-leave').addEventListener('click', () => {
+      const go = () => leave(backURL());
+      if (online.room && !online.started) window.MET4PvP.abortRoom(online.room.id).finally(go); else go();
+    });
+    connectStatus();
+  }
+  function connectStatus() {
+    const el = cover.querySelector('#oc-status'); if (!el || !online) return;
+    el.textContent = online.net === 'offline' ? 'Mất kết nối máy chủ — đang thử lại…'
+      : online.oppHere ? `${online.opp.name} đã vào sân — đang đồng bộ trận đấu…`
+      : online.room ? `Đang chờ ${online.opp.name} vào sân… (tự hủy sau 60 giây)` : 'Đang tải thông tin phòng…';
+  }
+  function hideConnect() { cover.hidden = true; cover.innerHTML = ''; document.body.classList.remove('passing'); }
+  function failOnline(msg, title = 'Không thể vào trận Online') {
+    if (online) { online.finished = true; if (online.link) online.link.close(); clearTimeout(online.connectTimer); clearInterval(online.readyLoop); }
+    hideConnect();
+    const box = openModal(`<h3 id="m-title">${esc(title)}</h3><p>${esc(msg)}</p>
+      <div class="m-actions"><button class="btn btn-ghost" id="of-home">Về Sảnh chờ</button><button class="btn btn-primary" id="of-arena" data-autofocus>Về Đấu trường Online</button></div>`);
+    box.querySelector('#of-home').addEventListener('click', () => leave('index.html'));
+    box.querySelector('#of-arena').addEventListener('click', () => leave('index.html#arena-online'));
+  }
+  async function connectTimeout() {
+    if (!online || online.started || online.finished) return;
+    const r = await window.MET4PvP.roomStatus(online.room.id);
+    if (online.started || online.finished) return;
+    if (r && r.status === 'cancelled') return failOnline('Phòng đã bị hủy.');
+    window.MET4PvP.abortRoom(online.room.id);
+    failOnline(`${online.opp.name} không vào sân sau 60 giây — phòng đã được hủy. Hãy tạo phòng mới.`, 'Đối thủ chưa vào sân');
+  }
+
+  /* ----- Bắt đầu trận (cả hai đã có mặt trên kênh) ----- */
+  async function beginMatch() {
+    if (online.started || online.finished) return;
+    online.started = true;
+    clearTimeout(online.connectTimer);
+    try { sessionStorage.setItem(ENTER_KEY, online.room.id); } catch { /* bỏ qua */ }
+    hideConnect();
+    SND('warn');
+    const { host, guest } = online.sides;
+    const intro = { head: `SOLO 1V1 ONLINE · PHÒNG ${online.code}`, name: `${host.name} VS ${guest.name}`,
+      desc: `Đấu trực tuyến thời gian thực. Chủ phòng ${host.name} đi trước; mỗi lượt ${PO.turnSec} giây, hết giờ tự kết thúc lượt. Boss Môi trường xoay vòng giáng đòn lên cả hai bên mỗi 4 lượt.`,
+      color: '#3de6ff', foot: 'Bấm để bắt đầu' };
+    await showRules(intro, [`${host.name}: ${CELL_BY[host.cell].name}`, `${guest.name}: ${CELL_BY[guest.cell].name}`, `${PO.turnSec} giây / lượt`, 'Boss mỗi 4 lượt']);
+    if (online.finished) return;
+    online.cfg.net = { send: (t, d) => online.link.send(t, d), recv };
+    online.tick = setInterval(onlineTick, 250);
+    await B.start(online.cfg);
+    startGate();
+    render();
+  }
+
+  /* ----- Đầu hàng / rời trận ----- */
+  function onlineQuit() {
+    if (online.finished) { leave(backURL()); return; }
+    if (!online.started) { const go = () => leave(backURL()); if (online.room) window.MET4PvP.abortRoom(online.room.id).finally(go); else go(); return; }
+    const box = openModal(`<h3 id="m-title">Đầu hàng?</h3><p>Trận Solo 1v1 Online kết thúc ngay và <b>${esc(online.opp.name)}</b> được xử thắng. Đầu hàng không nhận thưởng an ủi.</p>
+      <div class="m-actions"><button class="btn btn-ghost" data-autofocus id="q-no">Tiếp tục đấu</button><button class="btn btn-danger" id="q-yes">${icon('i-flag')} Đầu hàng</button></div>`);
+    box.querySelector('#q-no').addEventListener('click', closeModal);
+    box.querySelector('#q-yes').addEventListener('click', () => {
+      closeModal();
+      if (online.finished) return;
+      online.link.send('surrender');
+      concludeOnline('lose', 'surrender-me');
+    });
+  }
+
+  /* ----- Kết thúc: chốt lên pvp_rooms → thưởng → Cloud Save → màn kết quả ----- */
+  async function concludeOnline(outcome, reason, res) {
+    if (!online || online.finished) return;
+    online.finished = true;
+    B.halt();
+    clearInterval(online.tick); clearInterval(online.readyLoop); clearTimeout(online.leaveTimer); clearTimeout(online.connectTimer);
+    waiters.splice(0).forEach(w => w.res(null));
+    try { sessionStorage.removeItem(ENTER_KEY); } catch { /* bỏ qua */ }
+    hidePop(); hideZoom(); clearHolo(); dismissModal(); hideConnect(); detailOpen = false;
+    const wl = $('#wait-lock'); if (wl) wl.hidden = true;
+    netBar(); render();
+    openModal(`<div class="result ol-sync"><div class="oc-spin" aria-hidden="true"></div><h3 id="m-title">Đang chốt kết quả…</h3><p>Ghi kết quả trận lên máy chủ và lưu tiến trình lên đám mây.</p></div>`);
+    const winnerId = outcome === 'win' ? online.me.id : outcome === 'lose' ? online.opp.id : null;
+    const row = await Promise.race([window.MET4PvP.finishRoom(online.room.id, winnerId), new Promise(r => setTimeout(() => r(null), 6000))]);
+    let final = outcome, overridden = false;
+    if (row && row.status === 'finished') {
+      const f = row.winner_id === online.me.id ? 'win' : row.winner_id === online.opp.id ? 'lose' : 'draw';
+      if (f !== final) { final = f; overridden = true; }
+    }
+    const rw = S.pvpOnlineResult(online.room.id, final, { noReward: reason === 'surrender-me' });
+    const saved = await cloudSave(5000);
+    setTimeout(() => online.link.close(), 2500); // để gói "đầu hàng" kịp tới máy đối thủ
+    showOnlineResult(final, reason, rw, { overridden, saved });
+  }
+  function showOnlineResult(final, reason, rw, info) {
+    document.body.classList.remove('critical', 'passing');
+    if (window.MET4Audio) { window.MET4Audio.setTension(false); window.MET4Audio.setCritical(false); if (final === 'win') window.MET4Audio.play('victory'); else if (final === 'lose') window.MET4Audio.sfx('lose'); }
+    const g = G(), opp = online.opp.name, round = g ? g.round : 1;
+    const hpLine = () => (final === 'win' ? `Hạ gục ${opp} ở Lượt ${round}, còn ${g.p.hp}/${g.p.hpMax} HP.`
+      : final === 'lose' ? `Tế bào của bạn sụp đổ ở Lượt ${round}. ${opp} còn ${g.a.hp}/${g.a.hpMax} HP.` : `Cả hai Tế bào cùng sụp đổ ở Lượt ${round}.`);
+    let sub = ({
+      hp: g ? hpLine() : '', 'surrender-me': 'Bạn đã đầu hàng.', 'surrender-opp': `${opp} đã đầu hàng.`,
+      leave: `${opp} mất kết nối quá ${PO.leaveSec} giây — bạn được xử thắng.`, afk: `${opp} không phản hồi quá lâu — bạn được xử thắng.`,
+      server: 'Máy chủ đã chốt kết quả trong lúc bạn mất kết nối.',
+    })[reason] || '';
+    if (info.overridden) sub += ' Máy chủ ghi nhận kết quả do máy đối thủ chốt trước.';
+    const chips = [];
+    if (rw.dup) chips.push(`<span>${icon('i-check')}Trận này đã được tính thưởng trước đó</span>`);
+    else if (rw.capped) chips.push(`<span>${icon('i-lock')}Đã đủ ${PO.dailyCap} trận có thưởng hôm nay</span>`);
+    else if (rw.atp || rw.exp) {
+      chips.push(`<span>${icon('i-atp')}+${rw.atp} Xu ATP</span>`, `<span>${icon('i-star')}+${rw.exp} EXP</span>`);
+      if (rw.levelUps) { chips.push(`<span class="lv">${icon('i-trophy')}Lên Cấp ${S.get().level}!</span>`); setTimeout(() => SND('vipup'), 2400); }
+    }
+    const po = S.get().pvpOnline;
+    const box = openModal(`<div class="result ${final === 'win' ? 'win' : final === 'lose' ? 'lose' : 'win pvp-result'}">
+        ${icon(final === 'win' ? 'i-trophy' : final === 'lose' ? 'i-skull' : 'i-shield', 'ic r-ic')}
+        <h2 id="m-title">${final === 'win' ? 'CHIẾN THẮNG!' : final === 'lose' ? 'THẤT BẠI' : 'HÒA!'}</h2>
+        <p>Solo 1v1 Online · Phòng ${esc(online.code)} · ${esc(online.me.name)} vs ${esc(opp)}<br>${esc(sub)}</p>
+        ${chips.length ? `<div class="rw">${chips.join('')}</div>` : ''}
+        <p class="ol-rec">Thành tích Online: <b>${po.wins}</b> thắng · <b>${po.losses}</b> thua · <b>${po.draws}</b> hòa${rw.dup ? '' : ` · còn ${rw.left} trận có thưởng hôm nay`}</p>
+        <p class="ol-save ${info.saved ? 'ok' : ''}">${icon(info.saved ? 'i-check' : 'i-lock')}${info.saved ? 'Đã lưu tiến trình lên đám mây.' : 'Chưa lưu được lên đám mây — Sảnh sẽ tự thử lại.'}</p>
+        <div class="m-actions"><button class="btn btn-ghost" id="r-arena">Đấu trường Online</button><button class="btn btn-primary" id="r-home" data-autofocus>Về Sảnh chờ</button></div>
+      </div>`);
+    box.querySelector('#r-home').addEventListener('click', () => leave('index.html'));
+    box.querySelector('#r-arena').addEventListener('click', () => leave('index.html#arena-online'));
+  }
+
+  /* ----- Khởi tạo chế độ Online ----- */
+  const hashStr = str => { let h = 2166136261; for (const ch of String(str)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  /* Dựng 1 bên từ meta phòng — hai máy chạy CÙNG hàm này trên CÙNG dữ liệu → cùng bộ bài. */
+  function onlineSide(meta, name) {
+    const m = meta && typeof meta === 'object' ? meta : {};
+    const cell = CELL_BY[m.cell] ? m.cell : 'M4-TB01';
+    let deck = Array.isArray(m.deck) ? m.deck.filter(c => BY[c] && S.deckable(BY[c])).slice(0, S.DECK_MAX) : [];
+    if (deck.length < S.DECK_MIN) deck = B.expand(B.AI_DECKS[cell]);
+    return { name: String(name || 'Đặc vụ').slice(0, 20), cell, deck };
+  }
+  async function initOnline(qs) {
+    mode = 'online';
+    document.body.classList.add('mode-online');
+    const code = String(qs.get('room') || '').replace(/\D/g, '').slice(0, 4);
+    online = { code, started: false, finished: false, net: 'connecting', oppHere: false, nudged: 0, deadline: 0, timedOut: false, opp: { name: 'đối thủ' }, me: {} };
+    $('#btn-quit').innerHTML = `${icon('i-flag')} Đầu hàng`;
+    if (!window.MET4PvP) return failOnline('Thiếu mô-đun đấu Online (js/pvp.js).');
+    if (!/^\d{4}$/.test(code)) return failOnline('Mã phòng không hợp lệ.');
+    showConnect('Đang tải phòng đấu…');
+    try { if (window.MET4Cloud) await window.MET4Cloud.ready; } catch { /* bỏ qua */ }
+    const r = await window.MET4PvP.loadRoom(code);
+    if (r.error) return failOnline(r.error);
+    const room = r.room, uid = window.MET4Cloud.userId();
+    const role = room.host_id === uid ? 'host' : 'guest';
+    if (qs.get('role') && qs.get('role') !== role) console.warn('[MET4 PvP] role trên URL không khớp — dùng vai trò theo phòng:', role);
+    const host = onlineSide(room.host_meta, room.host_name), guest = onlineSide(room.guest_meta, room.guest_name);
+    if (host.name === guest.name) guest.name += ' (2)';
+    Object.assign(online, {
+      room, role, sides: { host, guest },
+      me: role === 'host' ? { id: room.host_id, name: host.name } : { id: room.guest_id, name: guest.name },
+      opp: role === 'host' ? { id: room.guest_id, name: guest.name } : { id: room.host_id, name: host.name },
+    });
+    if (room.status === 'cancelled') return failOnline('Phòng đã bị hủy.');
+    if (room.status === 'finished') return failOnline(room.winner_id === uid ? 'Trận đấu này đã kết thúc — bạn thắng.' : room.winner_id ? 'Trận đấu này đã kết thúc — bạn thua.' : 'Trận đấu này đã kết thúc với kết quả hòa.', 'Trận đã kết thúc');
+    if (room.status !== 'playing' || !room.guest_id) return failOnline('Phòng chưa có đối thủ.');
+    let entered = null;
+    try { entered = sessionStorage.getItem(ENTER_KEY); } catch { entered = null; }
+    if (entered === room.id) {
+      // Tải lại trang giữa trận: không khôi phục được ván (chỉ có ở bộ nhớ trang cũ) → tính thua
+      try { sessionStorage.removeItem(ENTER_KEY); } catch { /* bỏ qua */ }
+      await window.MET4PvP.finishRoom(room.id, online.opp.id);
+      S.pvpOnlineResult(room.id, 'lose', { noReward: true });
+      cloudSave(4000);
+      return failOnline('Bạn đã rời trận đang diễn ra (tải lại / đóng trang) — trận được tính thua.', 'Đã rời trận');
+    }
+    const seed = Number.isFinite(Number(room.host_meta && room.host_meta.seed)) ? Number(room.host_meta.seed) >>> 0 : hashStr(room.id);
+    online.cfg = { online: true, seed, local: role, host, guest, turnSec: PO.turnSec };
+    document.title = `MET-4 · Online: ${host.name} vs ${guest.name}`;
+    showConnect(`Đang chờ ${online.opp.name} vào sân…`);
+    online.link = window.MET4PvP.connect(room, role, { message: onMessage, control: onControl, presence: onPresence, status: onStatus });
+    online.connectTimer = setTimeout(connectTimeout, 60000);
+    addEventListener('beforeunload', e => { if (online && online.started && !online.finished) { e.preventDefault(); e.returnValue = ''; } });
+  }
+
   /* ---------- Hướng dẫn Tân thủ · Giai đoạn 2 (Bàn đấu) ---------- */
   function battleSteps() {
     const g = G(), boss = g ? BOSS_BY[g.boss()] : null;
@@ -748,6 +1167,12 @@
   (function init() {
     if (window.MET4Audio) window.MET4Audio.init('battle', { slot: $('#audio-slot') });
     const qs = new URLSearchParams(location.search);
+    if (qs.get('mode') === 'pvp') {
+      // Solo 1v1 Online: cần phiên đăng nhập (cloud.js) trước khi đọc phòng
+      initOnline(qs)
+        .catch(err => { console.error(err); failOnline('Lỗi khi vào trận: ' + (err && err.message || err)); });
+      return;
+    }
     const n = +qs.get('station');
     const prof = S.get();
     let cfg = null;

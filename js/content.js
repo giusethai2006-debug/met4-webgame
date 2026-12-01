@@ -285,6 +285,14 @@
     { id: 'station9', stat: 'station9', need: 1, group: 'Phiêu lưu', title: 'Kẻ Chinh Phục 9 Trạm', name: 'Vượt Trạm 9 · Đỉnh Cao MET-4', atp: 1000, nad: 100 },
   ];
 
+  /* ---------- Solo 1v1 Online (PvP theo Mã phòng) ----------
+     Thưởng mỗi trận (cộng thêm đặc quyền VIP / Thẻ Tháng). dailyCap = số trận có thưởng mỗi ngày (chống cày bằng tài khoản phụ).
+     turnSec = đồng hồ mỗi lượt; leaveSec = đối thủ mất kết nối quá chừng này giây → xử thắng. */
+  const PVP_ONLINE = {
+    win: { atp: 80, exp: 40 }, lose: { atp: 25, exp: 15 }, draw: { atp: 40, exp: 25 },
+    dailyCap: 10, turnSec: 45, leaveSec: 10,
+  };
+
   window.MET4Content = { STATIONS, BOSS_POOL, BOSS_COUNTERS, SPECIAL_PRICES, priceOf, MED, QUIZ, PUZZLES, VIP, TOPUP, PACKS, FIRST_GIFT, FRAMES, GACHA,
-    ARENA, QUESTS, QUEST_MILESTONES, ACHIEVEMENTS };
+    ARENA, QUESTS, QUEST_MILESTONES, ACHIEVEMENTS, PVP_ONLINE };
 })();
