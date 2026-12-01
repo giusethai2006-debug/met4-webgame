@@ -54,8 +54,10 @@
   const SPECIAL_PRICES = { 'M4-34': 40, 'M4-32': 50, 'M4-33': 50, 'M4-53': 60, 'M4-52': 60 };
   const RED_STRONG = ['M4-37', 'M4-39'];          // Acid Uric, ROS: 350 ATP hoặc 35 NAD+
   const RED_ELITE = ['M4-51', 'M4-36'];           // Gout Cấp, Mảng xơ vữa LDL: 50 NAD+
+  const RED_HEAVY = ['M4-54', 'M4-55', 'M4-56', 'M4-57', 'M4-58']; // Balance v1.1 — thẻ hạng nặng 4–6 AP: 400 ATP hoặc 40 NAD+
   function priceOf(c) {
     if (SPECIAL_PRICES[c.code]) return { tier: 'Đặc biệt', group: 'yellow', opts: [{ cur: 'nad', price: SPECIAL_PRICES[c.code] }] };
+    if (RED_HEAVY.includes(c.code)) return { tier: 'Độc tố hạng nặng', group: 'red', opts: [{ cur: 'atp', price: 400 }, { cur: 'nad', price: 40 }] };
     if (c.color === 'Xanh lá') return { tier: 'Cơ chất', group: 'green', opts: [{ cur: 'atp', price: 150 }] };
     if (c.color === 'Vàng') return { tier: 'Enzyme', group: 'yellow', opts: [{ cur: 'atp', price: 250 }] };
     if (c.color === 'Vàng (Hormone)') return { tier: 'Đặc biệt', group: 'yellow', opts: [{ cur: 'nad', price: 50 }] };
@@ -96,7 +98,7 @@
   const GACHA = {
     basicCost: 300, mutantCost: 80, trialAtp: 150, pity: 5, pityVip4: 4,
     redBasic: ['M4-35', 'M4-38', 'M4-40', 'M4-41', 'M4-42'],
-    redStrong: ['M4-37', 'M4-39', 'M4-43', 'M4-44', 'M4-36', 'M4-51'],
+    redStrong: ['M4-37', 'M4-39', 'M4-43', 'M4-44', 'M4-36', 'M4-51', 'M4-54', 'M4-55', 'M4-56', 'M4-57', 'M4-58'],
     special: ['M4-32', 'M4-33', 'M4-34', 'M4-52', 'M4-53'],
   };
 
@@ -153,7 +155,19 @@
     'M4-51': 'Tinh thể urat lắng đọng trong khớp bị bạch cầu đa nhân thực bào, giải phóng cytokine gây sưng, nóng, đỏ, đau dữ dội. Cắt cơn bằng colchicin hoặc NSAID; dự phòng tái phát bằng thuốc hạ acid uric như allopurinol.',
     'M4-52': 'Lipase tụy tiêu hóa triglycerid trong ruột; lipase nhạy cảm hormone (HSL) và ATGL ở mô mỡ huy động mỡ dự trữ lúc đói. Sản phẩm là acid béo tự do và glycerol.',
     'M4-53': 'Đồng phân cấu trúc của hypoxanthin. Xanthin oxidase chuyển nó thành oxypurinol rồi bị chính chất này gắn chặt và ức chế, làm giảm tạo acid uric — thuốc dự phòng gout và hội chứng ly giải u.',
+    'M4-54': 'Gốc hydroxyl (•OH) sinh từ H2O2 qua phản ứng Fenton (có Fe²⁺) là gốc tự do mạnh nhất, phản ứng tức thì với lipid màng, protein và DNA. Tế bào dựa vào glutathion (cần NADPH từ G6PD), catalase và SOD để dập chuỗi phản ứng.',
+    'M4-55': 'Rotenon chặn phức hợp I; cyanid và CO gắn cytochrom c oxidase (phức hợp IV). Electron ngừng chảy về O2, gradient H+ sụp, ATP synthase dừng — tế bào chuyển sang đường phân kỵ khí và nhiễm toan lactic. Ngộ độc cyanid được giải bằng hydroxocobalamin hoặc nitrit + thiosulfat.',
+    'M4-56': 'Thiếu oxy (sốc, ngừng tim, co giật) hoặc ty thể hỏng → NADH tích tụ, LDH khử pyruvat thành lactat để tái tạo NAD+ cho đường phân. Lactat máu > 4 mmol/L kèm pH giảm là nhiễm toan lactic — dấu hiệu tiên lượng nặng trong nhiễm khuẩn huyết.',
+    'M4-57': 'IL-1, IL-6, TNF-α được đại thực bào tiết ra ồ ạt (nhiễm trùng nặng, liệu pháp CAR-T, COVID-19 nặng) gây sốt cao, giãn mạch, rò mao mạch, tụt huyết áp và suy đa tạng. Điều trị: ức chế thụ thể IL-6 (tocilizumab), corticoid.',
+    'M4-58': 'Gốc tự do lấy H của acid béo không no đa nối đôi trong phospholipid, tạo gốc peroxyl lan truyền dây chuyền. Sản phẩm malondialdehyd (MDA) là chỉ dấu stress oxy hóa; vitamin E (tocopherol) trong màng cắt đứt chuỗi phản ứng.',
   };
+  /* Balance v1.1 — phân loại vai trò thẻ (bảng tỷ lệ Năng lượng / Tấn công / Phòng thủ, phân tích Bộ bài).
+     Năng lượng = thẻ mà tác dụng chính là sinh AP; Tấn công = mọi thẻ Đỏ + Gout Cấp + thẻ Vàng/Xanh đánh thẳng đối thủ;
+     còn lại (Khiên, giải độc, bẫy, rút bài) = Phòng thủ / tiện ích. */
+  const ENERGY_CARDS = ['M4-03', 'M4-06', 'M4-07', 'M4-09', 'M4-11', 'M4-18', 'M4-33', 'M4-34', 'M4-52'];
+  const ATTACK_EXTRA = ['M4-14', 'M4-16', 'M4-23', 'M4-51'];
+  const roleOf = c => (!c ? null : c.color === 'Đỏ' || ATTACK_EXTRA.includes(c.code) ? 'atk' : ENERGY_CARDS.includes(c.code) ? 'energy' : c.color === 'Tím' ? null : 'def');
+  const RULES_VERSION = '1.1'; // tăng mỗi khi đổi luật/chỉ số chiến đấu — PvP Online từ chối ghép hai máy khác bản
 
   /* ---------- Trắc nghiệm Hóa sinh (20 câu) ---------- */
   const QUIZ = [
@@ -294,5 +308,5 @@
   };
 
   window.MET4Content = { STATIONS, BOSS_POOL, BOSS_COUNTERS, SPECIAL_PRICES, priceOf, MED, QUIZ, PUZZLES, VIP, TOPUP, PACKS, FIRST_GIFT, FRAMES, GACHA,
-    ARENA, QUESTS, QUEST_MILESTONES, ACHIEVEMENTS, PVP_ONLINE };
+    ARENA, QUESTS, QUEST_MILESTONES, ACHIEVEMENTS, PVP_ONLINE, RED_HEAVY, ENERGY_CARDS, ATTACK_EXTRA, roleOf, RULES_VERSION };
 })();

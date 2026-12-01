@@ -173,10 +173,10 @@
     const names = rule.counters.map(c => BY[c] && BY[c].name).filter(Boolean);
     if (rule.antiox) names.unshift('Khiên chống oxy hóa');
     const held = g.p.hand.find(c => rule.counters.includes(c.code));
-    const dmg = rule.dmg + g.strikes * 2 + (g.rules.bossDmg || 0);
+    const dmg = B.bossDmg();
     el.innerHTML = `${icon('i-trap', 'ic bw-ic')}<div><small>BOSS GIÁNG LÂM CUỐI LƯỢT NÀY · ${dmg} SÁT THƯƠNG</small>
       <b>${esc(boss.name)}</b>
-      <span>${held ? `Bạn đang giữ <em>${esc(held.def.name)}</em> — sẽ tự hóa giải đòn Boss!` : `Dựng Khiên hoặc giữ Enzyme khắc chế: <em>${names.map(esc).join(' · ')}</em>`}</span></div>`;
+      <span>${held ? `Bạn đang giữ <em>${esc(held.def.name)}</em> — sẽ tự hóa giải đòn Boss và dội ngược ${Math.ceil(dmg * B.BOSS_REFLECT.dmg)} sát thương sang ${foe()}!` : `Dựng Khiên hoặc giữ Enzyme khắc chế: <em>${names.map(esc).join(' · ')}</em>`}</span></div>`;
     el.hidden = false;
     restartClass(el, 'show');
     SND('warn');
@@ -189,12 +189,13 @@
   const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
   let holoTimer = null;
   function clearHolo() { clearTimeout(holoTimer); const f = $('#flash'); f.innerHTML = ''; f.className = 'flash'; }
-  B.H.flash = async (card, side, caption) => {
+  B.H.flash = async (card, side, caption, opts = {}) => {
     const f = $('#flash'), k = holoKey(card.def);
     clearHolo();
-    const art = `background-image:url('images/${esc(card.def.image)}')`;
+    // Lớp dưới = mặt lưng: thẻ chưa có ảnh (vd. 5 thẻ hạng nặng mới) vẫn hiện hình thay vì khung trống
+    const art = `background-image:url('images/${esc(card.def.image)}'),url('images/card_back.jpg')`;
     const parts = Array.from({ length: 16 }, () => `<i style="--x:${rnd(-130, 130)}px;--y:${rnd(-260, -150)}px;--d:${rnd(0, 0.45)}s;--s:${rnd(0.6, 1.4)};--r:${rnd(-200, 200)}deg"></i>`).join('');
-    f.className = `flash holo h-${k} ${side.key === 'a' ? 'ai' : 'me'}`;
+    f.className = `flash holo h-${k} ${side.key === 'a' ? 'ai' : 'me'}${opts.over ? ' overcharge' : ''}`;
     f.innerHTML = `<div class="holo-scene" aria-hidden="true">
         <div class="holo-pad"><span></span><span></span><span></span></div>
         <div class="holo-rings"><b></b><b></b><b></b></div>
@@ -204,6 +205,7 @@
       </div><div class="flash-cap"><span class="sr-only">${esc(card.def.name)}: </span>${esc(caption)}</div>`;
     speedUp(f);
     SND('summon');
+    if (opts.over) { SND('rare'); B.H.shake('tiny'); }
     render();
     holoTimer = setTimeout(clearHolo, 3000); // lưới an toàn: không bao giờ kẹt lại trên bàn
     await sleepFx(650);
@@ -238,7 +240,7 @@
     fx.innerHTML = `<img class="bfx-card" style="animation:none;width:min(24vh,220px)" src="images/${esc(boss.image)}" alt="">
       <div class="bfx-text"><small>KẾT QUẢ ĐÒN BOSS</small><h2 style="font-size:34px">${esc(boss.name)}</h2>
       <div class="bfx-res">${report.map(r => `<div class="${r.side === 'a' ? 'ai' : ''}"><b>${esc(r.name)}</b>${
-        r.counter ? `Hóa giải hoàn toàn bằng ${esc(r.counter)}.` : `${r.absorbed ? `Khiên đỡ ${r.absorbed}. ` : ''}${r.hp ? `Mất ${r.hp} HP.` : 'Không mất HP.'}${r.status ? ` Bị gắn ${esc(r.status)}.` : ''}`
+        r.counter ? `Hóa giải hoàn toàn bằng ${esc(r.counter)}.${r.reflect ? ` <b class="bfx-reflect">Dội ngược −${r.reflect} HP sang ${esc(r.reflectTo)}!</b>` : r.reflectTo ? ` Đòn dội ngược sang ${esc(r.reflectTo)} bị chặn.` : ''}` :`${r.absorbed ? `Khiên đỡ ${r.absorbed}. ` : ''}${r.hp ? `Mất ${r.hp} HP.` : 'Không mất HP.'}${r.status ? ` Bị gắn ${esc(r.status)}.` : ''}`
       }</div>`).join('')}</div><p style="margin-top:12px;color:var(--text-3)">Bấm để tiếp tục</p></div>`;
     await new Promise(res => { const t = setTimeout(done, REDUCED ? 300 : speed === 2 ? 2200 : 3200); function done() { clearTimeout(t); fx.removeEventListener('click', done); res(); } fx.addEventListener('click', done); });
     fx.hidden = true; fx.innerHTML = '';
@@ -344,11 +346,13 @@
     const hn = g.p.hand.length, mid = (hn - 1) / 2;
     $('#hand-p').innerHTML = g.p.hand.map((c, i) => {
       const cost = B.costOf(g.p, c), why = B.playBlock(g.p, c), ok = myTurn && !why, kc = counters.has(c.code);
-      const red = B.isAttack(c.def), rr = red && B.RED[c.code];
-      const cls = ['hc', ok ? 'ok' : 'no', red ? 'red' : '', c.fresh ? 'enter' : '', kc ? 'kc' : ''].join(' ');
+      const red = B.isAttack(c.def);
+      // Quá tải: lá đủ điều kiện được viền điện nhẹ; lá đang "nạp" Quá tải (bật trong popover) phát sáng mạnh
+      const ocOk = ok && red && !B.overBlock(g.p, c), armed = ocOk && ocArm === c.uid;
+      const cls = ['hc', ok ? 'ok' : 'no', red ? 'red' : '', c.fresh ? 'enter' : '', kc ? 'kc' : '', ocOk ? 'oc-ready' : '', armed ? 'oc' : ''].join(' ');
       c.fresh = false;
       // Chỉ số tấn công đọc nhanh cho thẻ Đỏ (cùng công thức với khung soi bài)
-      const atk = rr ? (rr.ros ? 'Phá 2 Khiên' : `${B.redDmg(c.code, g.a)} ST${rr.pierce ? ' xuyên' : ''}`) : '';
+      const atk = red ? (armed ? '⚡' : '') + B.atkText(c.code, g.a, armed) : '';
       return `<button class="${cls}" data-hand="${c.uid}" data-zoom="hand:${c.uid}" style="--r:${(i - mid) * 3}deg;margin-top:${Math.abs(i - mid) * 7}px"
         aria-label="${esc(c.def.name)}, ${cost} AP${atk ? ', ' + esc(atk) : ''}${kc ? `, khắc chế Boss ${esc(nextName)}` : ''}${why && myTurn ? ', ' + esc(why) : ''}. Bấm giữ hoặc phím I để xem chi tiết">
         <span class="cost ${cost > c.def.ap ? 'up' : cost < c.def.ap ? 'down' : ''}">${cost}</span>${cardImg(c.def)}
@@ -384,7 +388,7 @@
 
     const bc = g.boss(), boss = BOSS_BY[bc], rule = BOSS_RULE[bc];
     const rotating = g.cfg.bosses === 'random' || g.cfg.bosses.length > 1;
-    $('#boss-mini').innerHTML = `<img src="images/${esc(boss.image)}" alt=""><span><small>Boss Môi trường${rotating ? ' · xoay vòng' : ''} · mỗi ${g.bossEvery} lượt</small><b>${esc(boss.name)}</b><span>Đòn kế: ${rule.dmg + g.strikes * 2 + (g.rules.bossDmg || 0)} sát thương lên cả 2 bên</span></span>`;
+    $('#boss-mini').innerHTML = `<img src="images/${esc(boss.image)}" alt=""><span><small>Boss Môi trường${rotating ? ' · xoay vòng' : ''} · mỗi ${g.bossEvery} lượt</small><b>${esc(boss.name)}</b><span>Đòn kế: ${B.bossDmg()} sát thương lên cả 2 bên</span></span>`;
     $('#boss-mini').dataset.zoom = 'boss';
 
     $('#btn-end').disabled = !myTurn;
@@ -410,7 +414,7 @@
       const c = g.p.hand.find(x => x.uid === +a); if (!c) return '';
       const cost = B.costOf(g.p, c), why = g.turn === g.p ? B.playBlock(g.p, c) : null;
       const nb = g.boss(), kc = BOSS_RULE[nb].counters.includes(c.code);
-      return cardBlock(c.def, `${kc ? `<span class="z-kc">${icon('i-shield')} KHẮC CHẾ BOSS: giữ trên tay khi ${esc(BOSS_BY[nb].name)} giáng đòn → hóa giải hoàn toàn.</span><br>` : ''}Chi phí hiện tại: <b>${cost} AP</b>${why ? `<br><span style="color:#ffb0b8">${esc(why)}</span>` : ''}${B.isAttack(c.def) ? `<br>Ném sang ${foe()}:${B.RED[c.code].ros ? 'phá 2 Khiên' : `${B.redDmg(c.code, g.a)} sát thương${B.RED[c.code].pierce ? ' xuyên Khiên' : ''}`}${B.RED[c.code].attach ? ' + bám bàn' : ''}` : ''}`);
+      return cardBlock(c.def, `${kc ? `<span class="z-kc">${icon('i-shield')} KHẮC CHẾ BOSS: giữ trên tay khi ${esc(BOSS_BY[nb].name)} giáng đòn → hóa giải hoàn toàn.</span><br>` : ''}Chi phí hiện tại: <b>${cost} AP</b>${why ? `<br><span style="color:#ffb0b8">${esc(why)}</span>` : ''}${B.isAttack(c.def) ? `<br>Ném sang ${foe()}: ${esc(B.atkText(c.code, g.a))}${B.RED[c.code].attach ? ' + bám bàn' : ''}${B.overable(c.def) ? `<br><span class="z-oc">⚡ Quá tải (+${B.OVER.cost} AP, 1 lần/lượt): ${esc(B.atkText(c.code, g.a, true))}</span>` : ''}` : ''}`);
     }
     if (k === 'sh') {
       const s = g[a], x = s.shields.find(z => z.uid === +b); if (!x) return '';
@@ -430,7 +434,7 @@
     if (k === 'boss') {
       const bc = g.boss(), d = BOSS_BY[bc], r = BOSS_RULE[bc];
       return `${cardImg(d)}<h4>${esc(d.name)}</h4><div class="z-meta">${esc(d.code)} · Boss Môi trường</div>
-        <div class="z-live">Giáng đòn cuối mỗi ${g.bossEvery} lượt · Đòn kế: ${r.dmg + g.strikes * 2 + (g.rules.bossDmg || 0)} sát thương lên cả hai bên.</div>
+        <div class="z-live">Giáng đòn cuối mỗi ${g.bossEvery} lượt · Đòn kế: ${B.bossDmg()} sát thương lên cả hai bên.<br>Hóa giải bằng lá khắc chế → dội ngược ${Math.round(B.BOSS_REFLECT.dmg * 100)}% sát thương sang đối thủ. Trả phí / dùng thẻ gỡ trạng thái Boss gắn → trạng thái đó dội sang đối thủ ${B.BOSS_REFLECT.statusTtl} lượt.</div>
         <p>${esc(r.hint)}</p><p style="color:var(--text-3)"><b>Áp bức (in trên thẻ):</b> ${esc(d.oppression)}</p>`;
     }
     return '';
@@ -459,19 +463,24 @@
     const c = k === 'hand' ? g.p.hand.find(x => x.uid === +a) : null;
     const canPlay = c && g.turn === g.p && !uiBusy && !g.over && !B.playBlock(g.p, c);
     const red = c && B.isAttack(c.def);
+    const canOver = canPlay && red && !B.overBlock(g.p, c);
     const box = openModal(`<div class="cd"><div class="cd-body">${html.replace('<h4>', '<h4 id="m-title">')}</div></div>
       <div class="m-actions"><button class="btn btn-ghost" data-close ${canPlay ? '' : 'data-autofocus'}>Đóng</button>
+      ${canOver ? `<button class="btn btn-oc" data-cd-over>⚡ Quá tải · ${B.costOf(g.p, c) + B.OVER.cost} AP</button>` : ''}
       ${canPlay ? `<button class="btn ${red ? 'btn-danger' : 'btn-primary'}" data-cd-play data-autofocus>${red ? `Ném vào ${foe()}` : 'Đánh ra'} · ${B.costOf(g.p, c)} AP</button>` : ''}</div>`, 'card-detail');
     detailOpen = true;
     const img = box.querySelector('.cd-body > img'); if (img) { img.loading = 'eager'; box.querySelector('.cd').prepend(img); } // ảnh cột trái, chữ cột phải
     const close =() => { detailOpen = false; closeModal(); };
     box.querySelector('[data-close]').addEventListener('click', close);
-    const pb = box.querySelector('[data-cd-play]');
-    if (pb) pb.addEventListener('click', () => {
+    const playFrom = over => () => {
       close();
       const gg = G(), cc = gg.p.hand.find(x => x.uid === +a);
-      if (cc && gg.turn === gg.p && !gg.over) doPlay(cc);
-    });
+      if (cc && gg.turn === gg.p && !gg.over) doPlay(cc, over);
+    };
+    const pb = box.querySelector('[data-cd-play]');
+    if (pb) pb.addEventListener('click', playFrom(false));
+    const ob = box.querySelector('[data-cd-over]');
+    if (ob) ob.addEventListener('click', playFrom(true));
     // Engine thay modal (vd. phản đòn giữa lượt AI) → khung chi tiết coi như đã đóng
     new MutationObserver((_, ob) => { if (!box.isConnected) { detailOpen = false; ob.disconnect(); } }).observe(mbox, { childList: true });
     return true;
@@ -516,16 +525,29 @@
     finally { uiBusy = false; render(); }
   }
   const pop = $('#pop');
-  function hidePop() { pop.hidden = true; document.querySelectorAll('.hc.sel').forEach(x => x.classList.remove('sel')); }
-  function openPop(btn, c) {
-    const g = G(), why = B.playBlock(g.p, c), cost = B.costOf(g.p, c), red = B.isAttack(c.def);
-    hidePop();
-    btn.classList.add('sel');
-    pop.innerHTML = `<h4>${esc(c.def.name)} · ${cost} AP</h4>
-      <p class="${why ? 'why' : ''}">${esc(why || c.def.effect)}</p>
+  let ocArm = null; // uid lá đang bật Quá tải trong popover
+  function hidePop() {
+    pop.hidden = true; pop.classList.remove('oc-on');
+    document.querySelectorAll('.hc.sel, .hc.oc').forEach(x => x.classList.remove('sel', 'oc'));
+    ocArm = null;
+  }
+  /* Nội dung popover; bật/tắt Quá tải chỉ vẽ lại phần này (không đóng popover). */
+  function popHTML(c) {
+    const g = G(), why = B.playBlock(g.p, c), red = B.isAttack(c.def), armed = ocArm === c.uid;
+    const cost = B.costOf(g.p, c) + (armed ? B.OVER.cost : 0);
+    const ocWhy = red && B.overable(c.def) ? B.overBlock(g.p, c) : null;
+    const ocRow = red && B.overable(c.def) ? `<button class="btn oc-toggle ${armed ? 'on' : ''}" data-pop="oc" aria-pressed="${armed}" ${ocWhy ? `disabled title="${esc(ocWhy)}"` : ''}>
+        ⚡ Quá tải <small>+${B.OVER.cost} AP → +50% sát thương · ${esc(B.atkText(c.code, g.a, true))}</small></button>${ocWhy && !why ? `<p class="why oc-why">${esc(ocWhy)}</p>` : ''}` : '';
+    return `<h4>${esc(c.def.name)} · ${cost} AP${red ? ` · <span class="pop-atk">${armed ? '⚡' : ''}${esc(B.atkText(c.code, g.a, armed))}</span>` : ''}</h4>
+      <p class="${why ? 'why' : ''}">${esc(why || c.def.effect)}</p>${ocRow}
       <div class="row-btn"><button class="btn btn-ghost" data-pop="x">Hủy</button>
       <button class="btn btn-ghost" data-pop="info">Chi tiết</button>
-      <button class="btn ${red ? 'btn-danger' : 'btn-primary'}" data-pop="play" ${why ? 'disabled' : ''}>${red ? `Ném vào ${foe()}` : 'Đánh ra'}</button></div>`;
+      <button class="btn ${armed ? 'btn-oc' : red ? 'btn-danger' : 'btn-primary'}" data-pop="play" ${why ? 'disabled' : ''}>${red ? `${armed ? '⚡ ' : ''}Ném vào ${foe()}` : 'Đánh ra'}</button></div>`;
+  }
+  function openPop(btn, c) {
+    hidePop();
+    btn.classList.add('sel');
+    pop.innerHTML = popHTML(c);
     const hand = $('#hand-p');
     const left = 292 + btn.offsetLeft + btn.offsetWidth / 2 - 140;
     pop.style.left = Math.max(290, Math.min(1040, left)) + 'px';
@@ -540,7 +562,18 @@
     const g = G(), c = g.p.hand.find(x => x.uid === +pop.dataset.uid);
     if (b.dataset.pop === 'x' || !c) { hidePop(); return; }
     if (b.dataset.pop === 'info') { openDetail(`hand:${c.uid}`); return; }
-    doPlay(c);
+    if (b.dataset.pop === 'oc') {
+      e.stopPropagation(); // nút bị thay khỏi DOM ngay dưới đây → không để trình nghe của sân khấu tưởng là bấm ra ngoài popover
+      ocArm = ocArm === c.uid ? null : c.uid;
+      if (ocArm) SND('click');
+      pop.innerHTML = popHTML(c);
+      pop.classList.toggle('oc-on', !!ocArm);
+      const el = document.querySelector(`#hand-p [data-hand="${c.uid}"]`);
+      if (el) { el.classList.toggle('oc', !!ocArm); const chip = el.querySelector('.hc-atk'); if (chip) chip.lastChild.textContent = (ocArm ? '⚡' : '') + B.atkText(c.code, g.a, !!ocArm); }
+      (pop.querySelector('[data-pop="play"]:not([disabled])') || pop.querySelector('[data-pop="x"]')).focus();
+      return;
+    }
+    doPlay(c, ocArm === c.uid);
   });
 
   stage.addEventListener('click', e => {
@@ -713,7 +746,7 @@
   /* =====================================================================
      SOLO 1v1 ONLINE · battle.html?mode=pvp&room=MÃ&role=host|guest
      Lockstep: hai máy chạy cùng engine với cùng hạt giống; chỉ gửi HÀNH ĐỘNG qua Realtime Broadcast (js/pvp.js):
-       play {uid} · fee {uid} · active · end {fp, auto} · choose {v} · cards {uids} · surrender
+       play {uid, over} · fee {uid} · active · end {fp, auto} · choose {v} · cards {uids} · surrender
      Máy nhận tái hiện lại đúng hành động đó (kèm hoạt ảnh Hologram) ở bên đối thủ (nửa trên).
      Presence: đối thủ rời kênh quá PVP_ONLINE.leaveSec giây → xử thắng. Đồng hồ turnSec giây/lượt, hết giờ tự kết thúc lượt.
      ===================================================================== */
@@ -737,13 +770,17 @@
 
   /* ----- Hành động của người chơi trên máy này (Online: kiểm tra → gửi → chạy, theo đúng thứ tự hàng đợi) ----- */
   const myTurnNow = () => { const g = G(); return g && !g.over && g.turn === g.p && !(online && online.finished); };
-  function doPlay(c) {
+  /* over = Quá tải. Online: gói "play" {uid, over} — máy kia gọi playCard với cùng cờ nên trừ AP, ×1,5 sát thương,
+     cờ 1 lần/lượt (f.overUsed, nằm trong fingerprint) và hoạt ảnh Hologram Quá tải chạy y hệt ở cả hai máy. */
+  function doPlay(c, over = false) {
     const g = G();
-    if (!online) { act(() => B.playCard(g.p, c)); return; }
+    over = !!over && !B.overBlock(g.p, c);
+    if (!online) { act(() => B.playCard(g.p, c, { over })); return; }
     act(() => enqueue(async () => {
       if (!myTurnNow() || !g.p.hand.includes(c) || B.playBlock(g.p, c)) return;
-      online.link.send('play', { uid: c.uid });
-      await B.playCard(g.p, c);
+      if (over && B.overBlock(g.p, c)) over = false; // trạng thái đổi trong lúc chờ hàng đợi → đánh thường
+      online.link.send('play', { uid: c.uid, over });
+      await B.playCard(g.p, c, { over });
     }));
   }
   async function doFee(tox) {
@@ -805,7 +842,9 @@
     if (t === 'play') {
       const c = s.hand.find(x => x.uid === d.uid);
       if (!c) { desync('không thấy lá bài đối thủ vừa đánh'); return; }
-      await B.playCard(s, c);
+      if (d.over && B.overBlock(s, c)) desync('đối thủ bật Quá tải nhưng máy này thấy không hợp lệ');
+      const ok = await B.playCard(s, c, { over: !!d.over });
+      if (!ok) desync('lá bài đối thủ vừa đánh bị từ chối trên máy này');
     } else if (t === 'fee') {
       const tox = s.toxins.find(x => x.uid === d.uid);
       if (!tox) { desync('không thấy thẻ độc đối thủ vừa gỡ'); return; }
@@ -1090,6 +1129,12 @@
     if (room.status === 'cancelled') return failOnline('Phòng đã bị hủy.');
     if (room.status === 'finished') return failOnline(room.winner_id === uid ? 'Trận đấu này đã kết thúc — bạn thắng.' : room.winner_id ? 'Trận đấu này đã kết thúc — bạn thua.' : 'Trận đấu này đã kết thúc với kết quả hòa.', 'Trận đã kết thúc');
     if (room.status !== 'playing' || !room.guest_id) return failOnline('Phòng chưa có đối thủ.');
+    // Bản luật (thẻ, sát thương, Quá tải) phải trùng nhau ở hai máy — kể cả với trang trận đang mở từ bộ nhớ đệm cũ
+    const rv = (C && C.RULES_VERSION) || '1.0';
+    if (window.MET4PvP.rulesMismatch(room.host_meta, room.guest_meta) || window.MET4PvP.rulesMismatch(room.host_meta, { rv })) {
+      await window.MET4PvP.abortRoom(room.id).catch(() => {});
+      return failOnline(`Hai máy đang chạy hai phiên bản luật khác nhau (cần ${rv}). Cả hai hãy tải lại trang (Ctrl+F5) rồi tạo phòng mới — trận này không tính.`, 'Khác phiên bản');
+    }
     let entered = null;
     try { entered = sessionStorage.getItem(ENTER_KEY); } catch { entered = null; }
     if (entered === room.id) {

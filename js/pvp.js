@@ -38,12 +38,17 @@
     return CL().signedIn() ? null : 'guest';
   }
 
+  /* Phiên bản luật chiến đấu (MET4Content.RULES_VERSION). Lockstep chỉ đúng khi hai máy chạy CÙNG bảng thẻ / sát thương /
+     Quá tải — khác bản (một máy chưa tải lại sau bản cân bằng) thì từ chối ghép trận thay vì để lệch đồng bộ giữa chừng. */
+  const RULES = () => (window.MET4Content && window.MET4Content.RULES_VERSION) || '1.0';
+  const rulesMismatch = (a, b) => ((a && a.rv) || '1.0') !== ((b && b.rv) || '1.0');
+
   /* Thông tin ra trận gửi kèm phòng: đối thủ dựng đúng Tế bào + bộ bài của mình trên máy họ. */
   function myMeta() {
     const p = S.get(), deck = S.deckCodes().filter(c => S.deckable(window.MET4_DATA.cards.find(x => x.code === c)));
     const slot = S.deckSlots()[S.deckSlot()];
     return {
-      v: 1, nick: p.name, cell: S.cellUnlocked(p.cell) ? p.cell : 'M4-TB01', level: p.level, title: p.title || '',
+      v: 1, rv: RULES(), nick: p.name, cell: S.cellUnlocked(p.cell) ? p.cell : 'M4-TB01', level: p.level, title: p.title || '',
       frame: p.frame || 'default', deck, deckName: slot ? slot.name : '',
     };
   }
@@ -109,7 +114,7 @@
     const sb = sbc(), uid = CL().userId();
     let r;
     try {
-      const { data, error } = await sb.from(TABLE).select('id, room_code, status, host_id, host_name, guest_id, created_at')
+      const { data, error } = await sb.from(TABLE).select('id, room_code, status, host_id, host_name, host_meta, guest_id, created_at')
         .eq('room_code', code).eq('status', 'waiting').order('created_at', { ascending: false }).limit(1);
       if (error) return { error: viError(error) };
       r = data && data[0];
@@ -117,6 +122,7 @@
     if (!r) return { error: `Không tìm thấy phòng ${code} đang chờ — mã sai, phòng đã bị hủy hoặc đã đủ 2 người.` };
     if (r.host_id === uid) return { error: 'Đây là phòng do chính bạn tạo — hãy gửi mã cho đối thủ (dùng tài khoản khác để vào).' };
     if (Date.now() - Date.parse(r.created_at) > WAIT_TTL) return { error: `Phòng ${code} đã hết hạn (chờ quá 30 phút). Hãy nhờ chủ phòng tạo phòng mới.` };
+    if (rulesMismatch(r.host_meta, meta)) return { error: `Hai máy đang chạy hai phiên bản luật khác nhau (chủ phòng: ${(r.host_meta && r.host_meta.rv) || '1.0'}, bạn: ${(meta && meta.rv) || '1.0'}). Cả hai hãy tải lại trang (Ctrl+F5) rồi tạo phòng mới.` };
     try {
       const { data, error } = await sb.from(TABLE)
         .update({ guest_id: uid, guest_name: CL().username(), guest_meta: meta, status: 'playing' })
@@ -208,5 +214,5 @@
     };
   }
 
-  window.MET4PvP = { readiness, myMeta, battleURL, createRoom, watchRoom, cancelRoom, joinRoom, loadRoom, finishRoom, abortRoom, roomStatus, connect, viError };
+  window.MET4PvP = { readiness, myMeta, rulesMismatch, battleURL, createRoom, watchRoom, cancelRoom, joinRoom, loadRoom, finishRoom, abortRoom, roomStatus, connect, viError };
 })();

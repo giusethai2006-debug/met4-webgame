@@ -35,14 +35,25 @@
 
   /* ---------- Bộ bài AI theo Trạm ---------- */
   const AI_DECKS = {
-    'M4-TB01': { 'M4-01': 3, 'M4-08': 3, 'M4-05': 1, 'M4-20': 1, 'M4-18': 1, 'M4-02': 1, 'M4-03': 1, 'M4-09': 2, 'M4-17': 2, 'M4-38': 2, 'M4-37': 1, 'M4-42': 1, 'M4-35': 1, 'M4-52': 1 },
-    'M4-TB02': { 'M4-01': 3, 'M4-08': 2, 'M4-05': 2, 'M4-19': 1, 'M4-20': 1, 'M4-03': 2, 'M4-06': 1, 'M4-07': 1, 'M4-09': 1, 'M4-34': 1, 'M4-38': 2, 'M4-37': 2, 'M4-39': 1, 'M4-43': 1, 'M4-36': 1, 'M4-33': 1 },
-    'M4-TB03': { 'M4-01': 3, 'M4-08': 2, 'M4-22': 1, 'M4-28': 1, 'M4-27': 1, 'M4-19': 1, 'M4-04': 2, 'M4-17': 1, 'M4-24': 1, 'M4-26': 1, 'M4-32': 1, 'M4-39': 2, 'M4-41': 1, 'M4-40': 1, 'M4-43': 1, 'M4-37': 1, 'M4-38': 1 },
-    'M4-TB04': { 'M4-01': 3, 'M4-08': 3, 'M4-19': 2, 'M4-18': 1, 'M4-03': 1, 'M4-09': 1, 'M4-14': 1, 'M4-34': 1, 'M4-07': 1, 'M4-12': 1, 'M4-39': 2, 'M4-37': 2, 'M4-38': 2, 'M4-43': 1, 'M4-44': 1, 'M4-36': 1, 'M4-35': 1 },
+    // Balance v1.1: mỗi bộ 22 lá ≈ 18% Năng lượng · 45% Tấn công · 36% Phòng thủ (trước: ~24% · 27% · 49%)
+    'M4-TB01': { 'M4-01': 3, 'M4-08': 2, 'M4-17': 2, 'M4-20': 1, 'M4-03': 1, 'M4-09': 1, 'M4-18': 1, 'M4-52': 1,
+      'M4-38': 2, 'M4-37': 2, 'M4-35': 1, 'M4-41': 1, 'M4-43': 1, 'M4-40': 1, 'M4-56': 1, 'M4-54': 1 },
+    'M4-TB02': { 'M4-01': 3, 'M4-08': 2, 'M4-05': 1, 'M4-20': 1, 'M4-02': 1, 'M4-03': 1, 'M4-09': 1, 'M4-34': 1, 'M4-33': 1,
+      'M4-38': 2, 'M4-37': 2, 'M4-39': 1, 'M4-43': 1, 'M4-36': 1, 'M4-44': 1, 'M4-56': 1, 'M4-57': 1 },
+    'M4-TB03': { 'M4-01': 3, 'M4-08': 2, 'M4-04': 1, 'M4-26': 1, 'M4-27': 1, 'M4-18': 1, 'M4-09': 1, 'M4-11': 1, 'M4-52': 1,
+      'M4-39': 2, 'M4-37': 2, 'M4-41': 1, 'M4-40': 1, 'M4-43': 1, 'M4-16': 1, 'M4-55': 1, 'M4-58': 1 },
+    'M4-TB04': { 'M4-01': 3, 'M4-08': 2, 'M4-19': 1, 'M4-20': 1, 'M4-05': 1, 'M4-03': 1, 'M4-09': 1, 'M4-34': 1, 'M4-18': 1,
+      'M4-39': 2, 'M4-37': 2, 'M4-38': 1, 'M4-43': 1, 'M4-44': 1, 'M4-14': 1, 'M4-55': 1, 'M4-57': 1 },
   };
   const expand = m => Object.entries(m).flatMap(([k, v]) => Array(v).fill(k)).filter(k => BY[k]);
 
   /* ---------- Boss Môi trường ---------- */
+  /* Balance v1.1: Boss là áp lực chiến thuật, không phải đao phủ.
+     · Sát thương thực = làm tròn((dmg gốc + 2 × số lần đã giáng + Luật Trạm) × BOSS_DMG_MUL) → giảm ~38%.
+     · Hóa giải bằng Enzyme khắc chế / Khiên chống oxy hóa → dội ngược BOSS_REFLECT.dmg (50%) sát thương sang đối thủ.
+     · Gỡ chủ động trạng thái Boss gắn (trả phí, Lipase…) → trạng thái đó dội sang đối thủ (removeTox). */
+  const BOSS_DMG_MUL = 0.62;
+  const BOSS_REFLECT = { dmg: 0.5, statusTtl: 2 };
   const KC = (window.MET4Content && window.MET4Content.BOSS_COUNTERS) || {};
   const BOSS_RULE = {
     [FATTY]: { dmg: 4, counters: KC[FATTY] || ['M4-52', 'M4-09', 'M4-11', 'M4-33'], status: 'M4-36', statusTtl: 4,
@@ -73,7 +84,7 @@
       key, cell, hp: hp || cell.hp, hpMax: hp || cell.hp, apStart: apStart || cell.apStart, ap: 0,
       deck: shuffle(deckCodes.map(inst)), hand: [], grave: [],
       shields: [], toxins: [], traps: [],
-      f: { pfk: 0, lactic: false, cortisol: 0, atp: false, rna: false, activeUsed: false, played: 0, stunNext: 0 },
+      f: { pfk: 0, lactic: false, cortisol: 0, atp: false, rna: false, activeUsed: false, overUsed: false, played: 0, stunNext: 0 },
     };
   }
 
@@ -136,6 +147,32 @@
     if (got && !quiet) log(`${who(s)} rút ${got} lá.`);
     return got;
   }
+  /* Balance v1.1 — rút bài nghiêng về tấn công (tất định, chỉ dựa trên thứ tự cọc → hai máy Online khớp nhau):
+     · Rút đầu lượt: tay không có lá tấn công nào → lục 3 lá trên cùng cọc, có lá tấn công thì rút lá đó.
+     · Tay khởi đầu: không có lá tấn công → đổi 1 lá (ưu tiên lá sinh AP) lấy lá tấn công gần đỉnh cọc nhất. */
+  const ATK_LOOK = 3;
+  const ENERGY = new Set((window.MET4Content && window.MET4Content.ENERGY_CARDS) || ['M4-03', 'M4-06', 'M4-07', 'M4-09', 'M4-11', 'M4-18', 'M4-33', 'M4-34', 'M4-52']);
+  function drawTurn(s) {
+    refill(s);
+    if (!s.hand.some(c => isAttack(c.def))) {
+      for (let k = 1; k <= Math.min(ATK_LOOK, s.deck.length); k++) {
+        const idx = s.deck.length - k;
+        if (isAttack(s.deck[idx].def)) { s.deck.push(s.deck.splice(idx, 1)[0]); break; }
+      }
+    }
+    return draw(s, 1);
+  }
+  function ensureAttack(s) {
+    if (s.hand.some(c => isAttack(c.def))) return;
+    let idx = -1;
+    for (let k = s.deck.length - 1; k >= 0; k--) if (isAttack(s.deck[k].def)) { idx = k; break; }
+    if (idx < 0) return;
+    const give = s.hand.find(c => ENERGY.has(c.code)) || s.hand[s.hand.length - 1];
+    if (!give) return;
+    const atk = s.deck.splice(idx, 1)[0];
+    s.hand.splice(s.hand.indexOf(give), 1, atk);
+    s.deck.splice(Math.floor(rnd() * (s.deck.length + 1)), 0, give);
+  }
   const discardCard = (s, c) => { const i = s.hand.indexOf(c); if (i >= 0) { s.hand.splice(i, 1); s.grave.push(c); } };
   function discardRandom(s, n, src) {
     let k = 0;
@@ -191,8 +228,8 @@
     if (byEnemy && useTrap(s, 'astalt')) discardRandom(other(s), 2, 'AST/ALT báo động');
   }
   /* Khiên hấp thụ 1 đòn: −1 độ bền. */
-  async function hitShield(s, sh, attacker) {
-    sh.dur -= 1;
+  async function hitShield(s, sh, attacker, n = 1) {
+    sh.dur -= n;
     H.fx(s.key, 'CHẶN!', 'block', 'sh');
     if (sh.card.code === 'M4-27' && attacker) { attacker.f.stunNext += 1; log(`Inosine phản ngược: ${nameOf(attacker)} mất 1 AP lượt kế.`, attacker === G.p ? 'bad' : 'good'); }
     if (sh.dur <= 0) await breakShield(s, sh, { byEnemy: true });
@@ -201,14 +238,26 @@
 
   /* ---------- Độc tố bám ---------- */
   function attachTox(s, card, { ttl = null, fee = card.def.fee || 0 } = {}) {
-    s.toxins.push({ uid: uidSeq++, card, code: card.code, ttl, fee });
+    const t = { uid: uidSeq++, card, code: card.code, ttl, fee };
+    s.toxins.push(t);
     log(`<b>${esc(card.def.name)}</b> bám lên bàn ${nameOf(s)}.`, s === G.p ? 'bad' : 'good');
+    return t;
   }
-  function removeTox(s, t, how) {
+  /* cure = gỡ chủ động (trả phí / thẻ giải độc), không phải tự đào thải. Trạng thái do Boss gắn (t.boss)
+     bị gỡ chủ động → DỘI NGƯỢC sang đối thủ (rút ngắn còn 2 lượt, không phí gỡ, không dội tiếp). */
+  function removeTox(s, t, how, { cure = false } = {}) {
     const i = s.toxins.indexOf(t); if (i < 0) return;
     s.toxins.splice(i, 1);
     if (t.owner) t.owner.grave.push(t.card);
     log(`Gỡ <b>${esc(t.card.def.name)}</b> khỏi bàn ${nameOf(s)} (${how}).`, s === G.p ? 'good' : '');
+    if (cure && t.boss && !G.over) {
+      const o = other(s);
+      if (!hasTox(o, t.code)) {
+        attachTox(o, inst(t.code), { ttl: BOSS_REFLECT.statusTtl, fee: 0 });
+        log(`Dội ngược: <b>${esc(t.card.def.name)}</b> bị đẩy sang ${nameOf(o)} (${BOSS_REFLECT.statusTtl} lượt).`, o === G.p ? 'bad' : 'good');
+        H.fx(o.key, 'DỘI NGƯỢC!', 'counter');
+      }
+    }
   }
   function toxRule(t) {
     switch (t.code) {
@@ -228,54 +277,106 @@
   const toxLife = t => (t.fee ? `Phí gỡ ${t.fee} AP` : t.ttl != null ? `Tự đào thải sau ${t.ttl} lượt` : '');
 
   /* ---------- Tấn công bằng thẻ Đỏ ---------- */
+  /* Balance v1.1: thẻ tấn công mạnh hơn (đa số ≥ 1–2 ST) + 5 thẻ "hạng nặng" 4–6 AP làm cửa xả AP.
+     Trường mở rộng: pierce (xuyên Khiên) · heavy (Khiên đỡ theo độ bền, phần dư vào HP) · breakN (phá N Khiên trước)
+     · lipidBurn (phá mọi Khiên Lipid, +1 ST mỗi Khiên) · stun (đối thủ −AP lượt kế) · discard (đối thủ bỏ lá ngẫu nhiên). */
   const RED = {
-    'M4-35': { dmg: 0, attach: { ttl: 1 } },
-    'M4-36': { dmg: 0, attach: { ttl: 4 } },
+    'M4-35': { dmg: 1, attach: { ttl: 1 } },
+    'M4-36': { dmg: 1, attach: { ttl: 4 } },
     'M4-37': { dmg: 2, pierce: true },
     'M4-38': { dmg: 2 },
-    'M4-39': { ros: true },
-    'M4-40': { dmg: 0, attach: {} },
-    'M4-41': { dmg: 1, attach: { ttl: 3 } },
+    'M4-39': { ros: true, dmg: 2 }, // dmg = sát thương khi mục tiêu không còn Khiên
+    'M4-40': { dmg: 1, attach: {} },
+    'M4-41': { dmg: 2, attach: { ttl: 3 } },
     'M4-42': { dmg: 0, attach: {} },
-    'M4-43': { dmg: 1, attach: { ttl: 3 } },
-    'M4-44': { dmg: 1, attach: {} },
+    'M4-43': { dmg: 2, attach: { ttl: 3 } },
+    'M4-44': { dmg: 2, attach: {} },
     'M4-51': { dmg: 0, attach: {}, xo: true }, // Bệnh Gout Cấp (thẻ Tím dùng như thẻ tấn công)
+    'M4-54': { dmg: 2, pierce: true, breakN: 2, heavyCard: true },   // Bão Gốc Tự Do · 4 AP
+    'M4-55': { dmg: 3, pierce: true, stun: 2, heavyCard: true },     // Ức chế Chuỗi Hô hấp · 5 AP
+    'M4-56': { dmg: 4, heavy: true, discard: 1, heavyCard: true },   // Toan Lactic Cấp · 4 AP
+    'M4-57': { dmg: 5, heavy: true, stun: 1, heavyCard: true },      // Xung kích Cytokine · 6 AP
+    'M4-58': { dmg: 2, pierce: true, lipidBurn: true, heavyCard: true }, // Peroxy hóa Lipid Màng · 4 AP
   };
+  /* Quá tải (Overcharge): trả thêm OVER.cost AP khi ném 1 thẻ tấn công gây sát thương → ×OVER.mul sát thương
+     (làm tròn lên; ROS/Bão Gốc Tự Do phá thêm 1 Khiên; đòn bị Khiên chặn ăn 2 độ bền). Tối đa 1 lần/lượt. */
+  const OVER = { cost: 2, mul: 1.5 };
   /* Luật Trạm (áp dụng cho cả hai bên): toxBonus, redBonus, bossDmg, aiDrawEven… */
   const rule = k => (G && G.rules && G.rules[k]) || 0;
-  const redDmg = (code, target) => {
-    const r = RED[code]; let n = r.dmg || 0;
+  const redDmg = (code, target, amp = false, extra = 0) => {
+    const r = RED[code]; let n = (r.dmg || 0) + extra;
     if ((code === 'M4-38' || code === 'M4-41') && target.cell.code === TK) n *= 2;
     if (r.attach) n += rule('toxBonus');
-    if (!r.ros) n += rule('redBonus');
+    if (n) n += rule('redBonus');
+    if (amp) n = Math.ceil(n * OVER.mul);
     return n;
   };
   const isAttack = d => !!RED[d.code];
+  const overable = d => { const r = RED[d.code]; return !!r && ((r.dmg || 0) > 0 || !!r.ros || !!r.lipidBurn); };
+  /* Chữ mô tả nhanh sức tấn công (chip trên lá, khung soi bài, popover). */
+  function atkText(code, target, amp = false) {
+    const r = RED[code]; if (!r) return '';
+    if (r.ros) return `Phá ${amp ? 3 : 2} Khiên`;
+    const n = redDmg(code, target, amp);
+    if (r.lipidBurn) return `${n}+ ST xuyên`;
+    if (r.breakN) return `Phá ${r.breakN} Khiên +${n} xuyên`;
+    if (r.heavy) return `${n} ST nặng`;
+    return n ? `${n} ST${r.pierce ? ' xuyên' : ''}` : 'Gắn trạng thái';
+  }
   async function redAttack(s, o, c, { fromCard = true } = {}) {
-    const d = c.def, r = RED[d.code];
+    const d = c.def, r = RED[d.code], amp = fromCard && !!G.amp;
     const back = () => { if (fromCard) s.grave.push(c); };
     if (d.code === 'M4-37' && (useTrap(o, 'uric') || useTrap(o, 'xo'))) { log('Acid Uric bị chặn hoàn toàn.', o === G.p ? 'good' : 'bad'); back(); return; }
     if (r.xo && useTrap(o, 'xo')) { log('Allopurinol vô hiệu Bệnh Gout Cấp.', o === G.p ? 'good' : 'bad'); back(); return; }
     if (d.code === 'M4-38' && useTrap(o, 'ure')) { log('Chu trình Ure trung hòa NH3.', o === G.p ? 'good' : 'bad'); heal(o, 1, 'Chu trình Ure'); back(); return; }
-    // Đòn Độc đã chạm bàn → rung nhẹ khi người chơi là nạn nhân
-    H.shake(o === G.p ? 'light' : 'tiny');
+    // Đòn Độc đã chạm bàn → rung nhẹ khi người chơi là nạn nhân (Quá tải / thẻ hạng nặng: rung mạnh hơn)
+    H.shake(o === G.p || amp || r.heavyCard ? 'light' : 'tiny');
+    if (amp) H.fx(o.key, 'QUÁ TẢI!', 'pierce');
     if (r.ros) {
       const ax = o.shields.find(x => x.antiox);
       if (ax) { log('Khiên chống oxy hóa hóa giải ROS.', o === G.p ? 'good' : 'bad'); H.fx(o.key, 'HÓA GIẢI!', 'counter', 'sh'); await breakShield(o, ax); back(); return; }
-      const targets = shuffle(o.shields.filter(x => !x.guard)).slice(0, 2);
-      if (!targets.length) { loseHP(o, 1 + rule('redBonus'), 'ROS'); back(); return; }
+      const targets = shuffle(o.shields.filter(x => !x.guard)).slice(0, amp ? 3 : 2);
+      if (!targets.length) { loseHP(o, redDmg(d.code, o, amp), 'ROS'); back(); return; }
       for (const sh of targets) await breakShield(o, sh, { byEnemy: true });
       back(); return;
     }
-    const n = redDmg(d.code, o);
-    if (!r.pierce) {
+    let extra = 0, soft = false;
+    if (r.breakN) {
+      const ax = o.shields.find(x => x.antiox);
+      if (ax) { soft = true; log(`Khiên chống oxy hóa của ${nameOf(o)} hấp thụ ${esc(d.name)}.`, o === G.p ? 'good' : 'bad'); H.fx(o.key, 'HÓA GIẢI!', 'counter', 'sh'); await breakShield(o, ax); }
+      else for (const sh of shuffle(o.shields.filter(x => !x.guard)).slice(0, r.breakN + (amp ? 1 : 0))) await breakShield(o, sh, { byEnemy: true });
+    }
+    if (r.lipidBurn) {
+      const list = lipidSh(o).filter(x => !x.guard);
+      for (const sh of list) await breakShield(o, sh, { byEnemy: true });
+      extra = list.length;
+      if (list.length) log(`${esc(d.name)} đốt cháy ${list.length} Khiên Lipid của ${nameOf(o)}.`, o === G.p ? 'bad' : 'good');
+    }
+    let n = redDmg(d.code, o, amp, extra);
+    if (soft) n = Math.max(1, n - 1);
+    if (r.heavy) {
+      // Đòn nặng: Khiên đỡ bằng đúng độ bền còn lại, phần dư vào HP (như đòn Boss)
+      let left = n, took = 0, inosine = false;
+      for (const sh of [...o.shields].sort((a, b) => a.dur - b.dur)) {
+        if (!left) break;
+        const t = Math.min(left, sh.dur);
+        sh.dur -= t; left -= t; took += t;
+        if (sh.card.code === 'M4-27') inosine = true;
+        if (sh.dur <= 0) await breakShield(o, sh, { byEnemy: true });
+      }
+      if (took) { log(`Khiên của ${nameOf(o)} đỡ ${took}/${n} sát thương từ ${esc(d.name)}.`, o === G.p ? 'good' : ''); H.fx(o.key, `CHẶN ${took}!`, 'block', 'sh'); }
+      if (inosine) { s.f.stunNext += 1; log(`Inosine phản ngược: ${nameOf(s)} mất 1 AP lượt kế.`, s === G.p ? 'bad' : 'good'); }
+      n = left;
+    } else if (!r.pierce) {
       const sh = absorber(o);
-      if (sh) { log(`${esc(sh.label)} của ${nameOf(o)} chặn ${esc(d.name)}.`, o === G.p ? 'good' : 'bad'); await hitShield(o, sh, s); back(); return; }
+      if (sh) { log(`${esc(sh.label)} của ${nameOf(o)} chặn ${esc(d.name)}${amp ? ' (Quá tải: −2 độ bền)' : ''}.`, o === G.p ? 'good' : 'bad'); await hitShield(o, sh, s, amp ? 2 : 1); back(); return; }
     }
     if (r.pierce && o.shields.length) H.fx(o.key, 'XUYÊN GIÁP!', 'pierce', 'sh');
     const tk = (d.code === 'M4-38' || d.code === 'M4-41') && o.cell.code === TK;
-    if (n) loseHP(o, n, d.name + (tk ? ` (${o.cell.weakName} x2)` : ''));
-    if (r.attach && !G.over) { const t = { ...r.attach }; attachTox(o, c, t); o.toxins[o.toxins.length - 1].owner = s; }
+    if (n) loseHP(o, n, d.name + (tk ? ` (${o.cell.weakName} x2)` : '') + (amp ? ' ⚡Quá tải' : ''));
+    if (r.stun && !G.over) { o.f.stunNext += r.stun; log(`${esc(d.name)}: ${nameOf(o)} mất ${r.stun} AP ở lượt kế.`, o === G.p ? 'bad' : 'good'); }
+    if (r.discard && !G.over) discardRandom(o, r.discard, d.name);
+    if (r.attach && !G.over) { const t = { ...r.attach }; attachTox(o, c, t).owner = s; }
     else back();
   }
 
@@ -368,8 +469,8 @@
     },
     'M4-03': {
       need: s => (glucoseSh(s).length ? null : 'Cần 1 Khiên Glucose để phá.'),
-      play: async s => { await breakShield(s, lowest(glucoseSh(s))); gainAP(s, 4, 'PFK-1'); s.f.pfk = 1; },
-      ai: (s, o, c) => apAI(s, 4, c) - (danger(s) ? 5 : 0),
+      play: async s => { await breakShield(s, lowest(glucoseSh(s))); gainAP(s, 3, 'PFK-1'); s.f.pfk = 1; },
+      ai: (s, o, c) => apAI(s, 3, c) - (danger(s) ? 5 : 0),
     },
     'M4-04': {
       need: s => (glucoseSh(s).length ? null : 'Cần 1 Khiên Glucose.'),
@@ -389,8 +490,8 @@
     'M4-07': { play: async s => { s.f.atp = true; log('ATP Synthase: mỗi thẻ Vàng đánh ra trong lượt này hoàn 1 AP.', s === G.p ? 'good' : ''); }, ai: s => (s.hand.filter(x => isYellow(x.def)).length >= 3 ? 4 : 0) },
     'M4-09': {
       need: s => (lipidSh(s).length ? null : 'Cần 1 Khiên Lipid để phá.'),
-      play: async s => { await breakShield(s, lowest(lipidSh(s))); gainAP(s, 3, 'LPL'); },
-      ai: (s, o, c) => apAI(s, 3, c) - (danger(s) ? 3 : 0),
+      play: async s => { await breakShield(s, lowest(lipidSh(s))); gainAP(s, 2, 'LPL'); },
+      ai: (s, o, c) => apAI(s, 2, c) - (danger(s) ? 3 : 0),
     },
     'M4-11': {
       need: (s, o, c) => (handOf(s, d => d.code === 'M4-08', c).length ? null : 'Cần 1 thẻ Axit Béo trên tay.'),
@@ -465,14 +566,14 @@
     'M4-52': {
       need: s => (hasTox(s, 'M4-36') || lipidSh(s).length ? null : 'Không có Mảng xơ vữa LDL hay Khiên Lipid.'),
       play: async s => {
-        const ldl = hasTox(s, 'M4-36'); if (ldl) removeTox(s, ldl, 'Lipase thông tắc mạch');
+        const ldl = hasTox(s, 'M4-36'); if (ldl) removeTox(s, ldl, 'Lipase thông tắc mạch', { cure: true });
         if (lipidSh(s).length) { await breakShield(s, lowest(lipidSh(s))); gainAP(s, 2, 'Lipase'); heal(s, 1, 'Lipase'); }
       },
       ai: (s, o, c) => (hasTox(s, 'M4-36') ? 8 : apAI(s, 2, c) + 1) - (G.clock <= 2 && G.boss() === FATTY ? 8 : 0),
     },
     'M4-53': {
       play: async (s, o, c, x) => {
-        const gout = hasTox(s, 'M4-51'); if (gout) removeTox(s, gout, 'Allopurinol dập tắt');
+        const gout = hasTox(s, 'M4-51'); if (gout) removeTox(s, gout, 'Allopurinol dập tắt', { cure: true });
         o.f.stunNext += 1; log(`Allopurinol ức chế XO: ${nameOf(o)} mất 1 AP lượt kế.`, s === G.p ? 'good' : 'bad');
         if (!s.traps.some(t => t.kind === 'xo')) { s.traps.push({ kind: 'xo', card: c }); x.keep = true; log('Allopurinol úp làm Bẫy: vô hiệu Acid Uric / Gout Cấp kế tiếp.', s === G.p ? 'good' : ''); }
       },
@@ -492,39 +593,64 @@
       play: async s => { await breakShield(s, lowest(lipidSh(s))); gainAP(s, 2, 'Glucagon'); },
       ai: (s, o, c) => apAI(s, 2, c) - (G.clock <= 2 && G.boss() === FATTY ? 6 : 0),
     },
-    'M4-34': { play: async s => { gainAP(s, 3, 'Cortisol'); s.f.cortisol += 1; }, ai: (s, o, c) => apAI(s, 3, c) - (s.hp <= 4 ? 10 : 0) },
+    'M4-34': { play: async s => { gainAP(s, 2, 'Cortisol'); s.f.cortisol += 1; }, ai: (s, o, c) => apAI(s, 2, c) - (s.hp <= 4 ? 10 : 0) },
   };
   /* Thẻ Đỏ: ném sang đối thủ. */
   for (const code of Object.keys(RED)) {
     EFFECTS[code] = {
       red: true,
       play: async (s, o, c, x) => { x.keep = true; await redAttack(s, o, c); },
-      ai: (s, o) => {
-        const r = RED[code], n = redDmg(code, o), sh = o.shields.length;
-        if (r.ros) return o.shields.filter(z => !z.guard).length >= 2 ? 10 : sh ? 6 : 3;
-        let v = 5 + n * 2 + (sh && !r.pierce ? -2 : 2);
-        if (r.pierce && sh) v += 2;
+      ai: (s, o, c, amp = false) => {
+        const r = RED[code], sh = o.shields.length;
+        if (r.ros) return (o.shields.filter(z => !z.guard).length >= 2 ? 10 : sh ? 6 : 3) + (amp ? 2 : 0) + (!sh && o.hp <= redDmg(code, o, amp) ? 50 : 0);
+        const burn = r.lipidBurn ? lipidSh(o).filter(z => !z.guard).length : 0;
+        const n = redDmg(code, o, amp, burn);
+        // Sát thương thực sự chạm HP (ước lượng) để AI nhận ra cơ hội kết liễu
+        const eff = r.heavy ? Math.max(0, n - o.shields.reduce((a, z) => a + z.dur, 0)) : (!r.pierce && sh) ? 0 : n;
+        let v = 5 + n * 2 + (sh && !r.pierce && !r.heavy ? -2 : 2);
+        if ((r.pierce || r.heavy) && sh) v += 2;
+        if (r.breakN) v += Math.min(o.shields.filter(z => !z.guard).length, r.breakN) * 2;
+        if (r.stun) v += r.stun * 2;
+        if (burn) v += burn * 2;
         if (r.attach && hasTox(o, code) && !r.attach.ttl) v -= 4;
         if (code === 'M4-42') v = sh ? 1 : 4;
-        if (o.hp <= n && (!sh || r.pierce)) v += 50;
+        if (o.hp <= eff) v += 50;
         return v;
       },
     };
   }
 
+  /* ---------- Quá tải ---------- */
+  /* Lý do không Quá tải được lá c (null = được). */
+  function overBlock(s, c) {
+    if (!isAttack(c.def)) return 'Chỉ thẻ tấn công mới Quá tải được.';
+    if (!overable(c.def)) return 'Lá này không gây sát thương trực tiếp — Quá tải không có tác dụng.';
+    if (s.f.overUsed) return 'Đã dùng Quá tải trong lượt này (tối đa 1 lần/lượt).';
+    const why = playBlock(s, c); if (why) return why;
+    const need = costOf(s, c) + OVER.cost;
+    if (need > s.ap) return `Không đủ AP để Quá tải (cần ${need}, có ${s.ap}).`;
+    return null;
+  }
+
   /* ---------- Đánh 1 lá ---------- */
-  async function playCard(s, c) {
+  /* opts.over = bật Quá tải (+OVER.cost AP → ×1,5 sát thương). Đấu Online: cờ này đi kèm gói "play". */
+  async function playCard(s, c, opts = {}) {
     const why = playBlock(s, c); if (why) { if (!isAI(s) && !isRemote(s)) H.toast(why); return false; }
-    const o = other(s), d = c.def, cost = costOf(s, c), wasRna = isYellow(d) && s.f.rna;
+    const over = !!opts.over;
+    if (over) { const ob = overBlock(s, c); if (ob) { if (!isAI(s) && !isRemote(s)) H.toast(ob); return false; } }
+    const o = other(s), d = c.def, cost = costOf(s, c) + (over ? OVER.cost : 0), wasRna = isYellow(d) && s.f.rna;
     const i = s.hand.indexOf(c); if (i >= 0) s.hand.splice(i, 1);
     s.ap -= cost;
+    if (over) s.f.overUsed = true;
     const atk = isAttack(d);
-    log(`${who(s)} ${atk ? 'ném' : 'đánh'} <b>${esc(d.name)}</b>${cost ? ` (−${cost} AP)` : ''}${atk ? ` vào ${nameOf(o)}` : ''}.`, 'sys');
-    await H.flash(c, s, atk ? `${who(s)} ném ${d.name} → ${G.pvp || G.online ? (o === G.p ? 'Bạn' : o.label) : s === G.p ? `AI ${o.cell.name}` : 'Bạn'}` : `${who(s)} đánh ${d.name}`);
+    log(`${who(s)} ${atk ? 'ném' : 'đánh'} <b>${esc(d.name)}</b>${cost ? ` (−${cost} AP)` : ''}${atk ? ` vào ${nameOf(o)}` : ''}${over ? ' — <b>⚡ QUÁ TẢI ×1,5 sát thương</b>' : ''}.`, over ? 'boss' : 'sys');
+    await H.flash(c, s, (over ? '⚡ QUÁ TẢI · ' : '') + (atk ? `${who(s)} ném ${d.name} → ${G.pvp || G.online ? (o === G.p ? 'Bạn' : o.label) : s === G.p ? `AI ${o.cell.name}` : 'Bạn'}` : `${who(s)} đánh ${d.name}`), { over });
     const x = { keep: false };
-    const res = await EFFECTS[d.code].play(s, o, c, x);
+    G.amp = over;
+    let res;
+    try { res = await EFFECTS[d.code].play(s, o, c, x); } finally { G.amp = false; }
     await H.flashEnd();
-    if (res === false) { s.hand.push(c); s.ap += cost; H.render(); return false; }
+    if (res === false) { s.hand.push(c); s.ap += cost; if (over) s.f.overUsed = false; H.render(); return false; }
     if (!x.keep) s.grave.push(c);
     s.f.played += 1;
     if (isYellow(d)) {
@@ -541,7 +667,7 @@
   function payFee(s, t) {
     if (G.over || G.turn !== s || !t.fee || s.ap < t.fee) return false;
     s.ap -= t.fee;
-    removeTox(s, t, `trả ${t.fee} AP`);
+    removeTox(s, t, `trả ${t.fee} AP`, { cure: true });
     H.render();
     return true;
   }
@@ -574,7 +700,7 @@
       seatActive(s);
     }
     G.turn = s;
-    s.f.played = 0; s.f.activeUsed = false; s.f.atp = false;
+    s.f.played = 0; s.f.activeUsed = false; s.f.atp = false; s.f.overUsed = false;
     log(`— Lượt ${G.round} · ${who(s)} —`, 'turn');
 
     // Độc tố cuối hạn
@@ -597,7 +723,7 @@
     // Rút bài
     if (!(G.round === 1 && s === G.first)) {
       if (s.cell.code === GAN && lipidSh(s).length >= 3) log(`${s.cell.weakName}: ${nameOf(s)} mất lượt rút bài.`, s === G.p ? 'bad' : 'good');
-      else draw(s, 1);
+      else drawTurn(s);
     }
     if (s.cell.code === UT && passivesOn(s)) draw(s, 1, true);
     if (isAI(s) && rule('aiDrawEven') && G.round % 2 === 0) { draw(s, 1, true); log('Luật Trạm: AI rút thêm 1 lá (lượt chẵn).', 'boss'); }
@@ -658,16 +784,35 @@
   }
 
   /* ---------- Boss Môi trường ---------- */
+  /* Sát thương đòn Boss thứ k (0 = đòn đầu) của Boss sắp ra. Giao diện gọi không tham số = đòn KẾ TIẾP. */
+  function bossDmg(k = G.strikes) {
+    const r = BOSS_RULE[G.boss()];
+    return Math.max(1, Math.round((r.dmg + k * 2 + (G.rules.bossDmg || 0)) * BOSS_DMG_MUL));
+  }
   async function bossStrike() {
     G.strikes += 1;
     const code = G.boss(), boss = BOSS_BY[code], rule = BOSS_RULE[code];
-    const dmg = rule.dmg + (G.strikes - 1) * 2 + (G.rules.bossDmg || 0);
+    const dmg = bossDmg(G.strikes - 1);
     log(`BOSS MÔI TRƯỜNG GIÁNG LÂM: <b>${esc(boss.name)}</b> — ${dmg} sát thương lên cả hai bên!`, 'boss');
     await H.bossIntro(boss, dmg, rule.hint);
     H.shake('boss');
     const report = [];
     G.bossing = true;
-    try { for (const s of [G.first, G.second]) report.push(await bossHit(s, code, rule, dmg)); } finally { G.bossing = false; }
+    try {
+      for (const s of [G.first, G.second]) report.push(await bossHit(s, code, rule, dmg));
+      // Dội ngược: bên hóa giải được đòn Boss đẩy một nửa sát thương sang đối thủ (xuyên Khiên; DNA Ligase vẫn chặn được).
+      // Xử lý sau khi Boss đánh xong cả hai bên, theo thứ tự cố định [first, second] → hai máy Online khớp nhau.
+      const n = Math.ceil(dmg * BOSS_REFLECT.dmg);
+      for (const r of report) {
+        if (!r.counter) continue;
+        const s = r.sideRef, o = other(s);
+        log(`DỘI NGƯỢC: ${who(s)} chuyển hướng ${esc(boss.name)} sang ${nameOf(o)}!`, s === G.p ? 'good' : 'bad');
+        H.fx(o.key, 'DỘI NGƯỢC!', 'counter');
+        r.reflect = loseHP(o, n, `Dội ngược ${boss.name}`);
+        r.reflectTo = who(o);
+      }
+    } finally { G.bossing = false; }
+    for (const r of report) delete r.sideRef;
     // Hậu quả môi trường cho vòng kế
     if (code === FATTY) G.env.fattyRound = G.round + 1;
     if (code === HC) G.env.hcRound = G.round + 1;
@@ -679,7 +824,7 @@
     G.boss(); // bốc Boss kế tiếp NGAY (không đợi lúc giao diện vẽ lại) — Đấu Online cần thứ tự ngẫu nhiên cố định
   }
   async function bossHit(s, code, rule, dmg) {
-    const r = { side: s.key, name: who(s), counter: '', absorbed: 0, hp: 0, status: '' };
+    const r = { side: s.key, sideRef: s, name: who(s), counter: '', absorbed: 0, hp: 0, status: '', reflect: 0, reflectTo: '' };
     const ax = rule.antiox && s.shields.find(z => z.antiox);
     if (ax) { await breakShield(s, ax); r.counter = 'Khiên chống oxy hóa'; log(`${who(s)}: Khiên chống oxy hóa hóa giải hoàn toàn ${BOSS_BY[code].name}.`, s === G.p ? 'good' : ''); H.fx(s.key, 'HÓA GIẢI BOSS!', 'counter'); return r; }
     const ct = s.hand.find(c => rule.counters.includes(c.code));
@@ -695,7 +840,7 @@
     if (left) {
       r.hp = loseHP(s, left, BOSS_BY[code].name);
       if (r.hp && rule.status && !hasTox(s, rule.status) && !G.over) {
-        attachTox(s, inst(rule.status), { ttl: rule.statusTtl ?? null, fee: rule.statusFee ?? (BY[rule.status].fee || 0) });
+        attachTox(s, inst(rule.status), { ttl: rule.statusTtl ?? null, fee: rule.statusFee ?? (BY[rule.status].fee || 0) }).boss = true;
         r.status = BY[rule.status].name;
       }
     }
@@ -715,10 +860,17 @@
       let v = aiValue(s, c);
       if (G.clock <= 2 && BOSS_RULE[G.boss()].counters.includes(c.code)) v -= 8; // giữ lá khắc chế Boss
       out.push({ v, label: c.def.name, run: () => playCard(s, c) });
+      // Quá tải: chỉ khi còn dư AP sau lá này (không bóp nghẹt các lá khác) hoặc khi đòn Quá tải kết liễu được
+      if (!overBlock(s, c)) {
+        const vo = EFFECTS[c.code].ai(s, o, c, true);
+        const spare = s.ap - costOf(s, c) - OVER.cost;
+        const otherWant = s.hand.some(x => x !== c && !playBlock(s, x) && costOf(s, x) > spare && aiValue(s, x) >= 5);
+        if (vo >= 50 || !otherWant) out.push({ v: vo + 1, label: c.def.name + ' (Quá tải)', run: () => playCard(s, c, { over: true }) });
+      }
     }
     for (const t of s.toxins) {
       if (!t.fee || t.fee > s.ap) continue;
-      let v = TOX_WEIGHT[t.code] || 3;
+      let v = (TOX_WEIGHT[t.code] || 3) + (t.boss ? 2 : 0); // gỡ trạng thái Boss → dội sang đối thủ
       if (t.code === 'M4-42' && s.hp <= 5) v += 5;
       if (t.code === 'M4-45' && !s.hand.some(c => GLUCOSE_CARDS.has(c.code))) v -= 4;
       out.push({ v, label: 'gỡ ' + t.card.def.name, run: async () => { await H.flash(t.card, s, `AI trả ${t.fee} AP gỡ ${t.card.def.name}`); const ok = payFee(s, t); await H.flashEnd(); return ok; } });
@@ -804,6 +956,7 @@
       return G.bossSeq[G.bossIdx];
     };
     draw(G.p, 5, true); draw(G.a, 5, true);
+    ensureAttack(G.p); ensureAttack(G.a);
     G.p.hand.forEach(c => { c.fresh = false; });
     log(pvp ? `<b>${esc(G.p.label)}</b> (${esc(G.p.cell.name)}) đối đầu <b>${esc(G.a.label)}</b> (${esc(G.a.cell.name)}) — Đấu 2 Người cùng máy. Bên nào về 0 HP trước sẽ thua.`
       : `<b>${esc(G.p.cell.name)}</b> (Bạn) đối đầu <b>AI ${esc(G.a.cell.name)}</b>. Bên nào về 0 HP trước sẽ thua.`, 'sys');
@@ -834,6 +987,7 @@
     };
     G.boss(); // bốc trước Boss đầu tiên ngay lúc dựng trận (cùng vị trí trong chuỗi ngẫu nhiên ở cả hai máy)
     draw(hs, 5, true); draw(gs, 5, true);
+    ensureAttack(hs); ensureAttack(gs);
     me.hand.forEach(c => { c.fresh = false; });
     log(`<b>${esc(me.label)}</b> (Bạn · ${esc(me.cell.name)}) đối đầu <b>${esc(op.label)}</b> (${esc(op.cell.name)}) — Solo 1v1 Online. Bên nào về 0 HP trước sẽ thua.`, 'sys');
     log(`<b>${esc(hs.label)}</b> (chủ phòng) đi trước. Mỗi lượt có ${cfg.turnSec || 45} giây.`, 'sys');
@@ -844,7 +998,7 @@
   /* Dấu vân tay trạng thái (so khớp hai máy khi kết thúc lượt — phát hiện lệch đồng bộ). */
   function fingerprint() {
     if (!G) return '';
-    const side = s => [s.hp, s.ap, s.deck.length, s.hand.map(c => c.uid).join('.'), s.grave.length, s.shields.map(x => x.uid + ':' + x.dur).join('.'), s.toxins.length, s.traps.length].join('|');
+    const side = s => [s.hp, s.ap, s.f.overUsed ? 1 : 0, s.f.stunNext, s.deck.length, s.hand.map(c => c.uid).join('.'), s.grave.length, s.shields.map(x => x.uid + ':' + x.dur).join('.'), s.toxins.length, s.traps.length].join('|');
     return [G.round, G.clock, side(G.first), side(G.second)].join('#');
   }
   /* Kết thúc trận từ bên ngoài engine (đầu hàng, mất kết nối): khóa mọi thao tác. */
@@ -852,6 +1006,7 @@
 
   window.MET4Battle = {
     H, start, get G() { return G; }, BY, CELL_BY, BOSS_BY, BOSS_RULE, RED, AI_DECKS, expand,
+    OVER, overBlock, overable, atkText, bossDmg: k => (G ? bossDmg(k) : 0), BOSS_DMG_MUL, BOSS_REFLECT,
     costOf, playBlock, playCard, payFee, canActive, useActive, endTurn, toxRule, toxLife, handMax, redDmg,
     isRed, isGreen, isYellow, isAttack, ZONE_NAME, passivesOn, rule, fingerprint, halt,
     endPlayerTurn: () => (G && G.turn === G.p ? endTurn(G.p) : null),

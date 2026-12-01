@@ -22,20 +22,26 @@
   const isLocalOnly = k => TRANSIENT_KEYS.has(k) || k.startsWith('met4.cloud.');
   const SAVE_PREFIX = 'MET4SAVE.';
 
-  /* Bộ khởi đầu: 18 lá cơ bản (mã thẻ → số bản). Cũng là Bộ bài ra trận mặc định. */
+  /* Bộ khởi đầu: 18 lá cơ bản (mã thẻ → số bản). Cũng là Bộ bài ra trận mặc định.
+     Balance v1.1: 3 Năng lượng (17%) · 8 Tấn công (44%) · 7 Phòng thủ (39%) — trước: 3 · 3 · 12. */
   const STARTER = {
     'M4-01': 3, // Glucose
-    'M4-08': 3, // Axit Béo
-    'M4-05': 2, // Glycogen
-    'M4-02': 2, // Hexokinase
-    'M4-03': 1, // PFK-1
-    'M4-09': 2, // LPL
+    'M4-08': 2, // Axit Béo
+    'M4-02': 1, // Hexokinase
     'M4-17': 1, // Chu trình Ure
-    'M4-20': 1, // Albumin
-    'M4-38': 1, // Amoniac
-    'M4-37': 1, // Acid Uric
+    'M4-03': 1, // PFK-1
+    'M4-09': 1, // LPL
+    'M4-18': 1, // α-Keto Acid
+    'M4-38': 2, // Amoniac
+    'M4-37': 2, // Acid Uric
+    'M4-41': 1, // Bilirubin
+    'M4-43': 1, // Ion H+
     'M4-42': 1, // Thể Ketone
+    'M4-56': 1, // Toan Lactic Cấp (thẻ hạng nặng)
   };
+  /* Quà bản cân bằng v1.1 cho hồ sơ cũ (1 lần): thêm các lá tấn công của Bộ khởi đầu mới vào kho thẻ. */
+  const BALANCE_GIFT = { 'M4-56': 1, 'M4-38': 1, 'M4-37': 1, 'M4-41': 1, 'M4-43': 1 };
+  const PATCH = 1;
 
   /* Quà Điểm danh 7 ngày. */
   const CHECKIN_REWARDS = [
@@ -91,6 +97,7 @@
       ach: [], // id Thành tựu đã nhận thưởng
       stats: { wins: 0 }, // tổng trận thắng mọi chế độ
       demo: false,
+      patch: PATCH, // bản cân bằng đã nhận quà (hồ sơ mới đã có sẵn Bộ khởi đầu mới)
       createdAt: Date.now(),
     };
   }
@@ -110,6 +117,10 @@
     if (!D.cells.some(c => c.code === out.cell)) out.cell = d.cell;
     out.checkin = { ...d.checkin, ...(p.checkin || {}) };
     out.owned = p.owned ? intMap(p.owned) : d.owned;
+    if (p.owned && !(Number(p.patch) >= PATCH)) {
+      for (const [k, n] of Object.entries(BALANCE_GIFT)) if (BY[k]) out.owned[k] = (out.owned[k] || 0) + n;
+    }
+    out.patch = PATCH;
     // Bộ bài: chỉ thẻ đã sở hữu, không vượt số lá sở hữu, không có thẻ Tím (trừ Gout Cấp).
     const clipDeck = src => Object.fromEntries(Object.entries(intMap(src))
       .filter(([k]) => deckable(BY[k]))
@@ -208,10 +219,12 @@
   function deckReport(i = profile.deckSlot, bosses = null) {
     const C = window.MET4Content || {}, cards = (profile.decks[i] || { cards: {} }).cards;
     const mix = { green: 0, yellow: 0, red: 0 };
+    const roles = { energy: 0, atk: 0, def: 0 }; // Balance v1.1: Năng lượng / Tấn công / Phòng thủ
     let total = 0;
     for (const [k, n] of Object.entries(cards)) {
       const c = BY[k]; if (!c) continue;
       total += n;
+      const role = C.roleOf ? C.roleOf(c) : null; if (role) roles[role] += n;
       if (c.color === 'Xanh lá') mix.green += n;
       else if ((c.color || '').startsWith('Vàng')) mix.yellow += n;
       else mix.red += n; // Đỏ + Gout Cấp (thẻ Tím dùng như đòn tấn công)
@@ -224,7 +237,9 @@
       if (mix.green / total < 0.3) notes.push({ lvl: 'warn', text: `Thiếu thẻ Khiên (Xanh) — mới ${pct.green}%, nên từ 30% để đỡ đòn Độc tố và Boss.` });
       if (mix.yellow / total < 0.15) notes.push({ lvl: 'warn', text: `Ít Enzyme/Hormone (Vàng) — mới ${pct.yellow}%, khó đổi Khiên ↔ AP và giải độc.` });
       if (!mix.red) notes.push({ lvl: 'warn', text: 'Chưa có Độc tố (Đỏ) — không có cách gây sát thương lên đối thủ.' });
-      else if (mix.red / total > 0.45) notes.push({ lvl: 'warn', text: `Quá nhiều Độc tố (${pct.red}%) — dễ thiếu Khiên khi Boss giáng đòn.` });
+      else if (mix.red / total > 0.6) notes.push({ lvl: 'warn', text: `Quá nhiều Độc tố (${pct.red}%) — dễ thiếu Khiên khi Boss giáng đòn.` });
+      else if (roles.atk / total < 0.25) notes.push({ lvl: 'warn', text: `Ít thẻ tấn công (${Math.round(roles.atk / total * 100)}%) — nên 40–45% để chủ động hạ đối thủ thay vì chỉ cầm cự dưới đòn Boss.` });
+      if (roles.energy / total > 0.3) notes.push({ lvl: 'warn', text: `Nhiều thẻ sinh AP (${Math.round(roles.energy / total * 100)}%) — AP dư không có chỗ xả; thêm thẻ tấn công hạng nặng hoặc dùng Quá tải.` });
       const KC = C.BOSS_COUNTERS || {}, list = bosses && bosses !== 'random' ? bosses : (C.BOSS_POOL || Object.keys(KC));
       const bossName = code => ((D.bosses || []).find(b => b.code === code) || { name: code }).name;
       const miss = [...new Set(list)].filter(b => KC[b] && !KC[b].some(k => cards[k]));
@@ -233,7 +248,8 @@
     const ready = valid && !notes.length;
     if (ready) notes.push({ lvl: 'ok', text: 'Đủ tiêu chuẩn ra trận — tỷ lệ màu cân đối, có lá khắc chế Boss.' });
     else if (valid) notes.push({ lvl: 'info', text: 'Bộ bài hợp lệ, vẫn ra trận được — cân nhắc các gợi ý trên.' });
-    return { total, valid, mix, pct, notes, ready };
+    const rolePct = Object.fromEntries(Object.entries(roles).map(([k, v]) => [k, total ? Math.round(v / total * 100) : 0]));
+    return { total, valid, mix, pct, roles, rolePct, notes, ready };
   }
 
   /* ---------- Sao lưu dữ liệu (Mã Lưu Base64, không cần server) ---------- */

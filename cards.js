@@ -34,16 +34,16 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_hexokinase.jpg",
                       "stats":  "Gắn Khiên Glucose; Khiên vỡ: Hoàn lại AP +1",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-03",
                       "fullName":  "PFK-1 (Vàng)",
                       "name":  "PFK-1",
                       "lore":  "Enzyme điều hòa then chốt của con đường glycolysis (đường phân).",
-                      "effect":  "Tiêu hao 2 AP để kích hoạt. Bạn tự phá hủy 1 khiên Glucose của chính mình. Đổi lại, bạn nhận ngay lập tức 4 AP trong lượt này (tạo lượng sát thương bùng nổ). Đánh đổi: Ở lượt tiếp theo của bạn, giới hạn AP tối đa bị trừ đi 1.",
+                      "effect":  "Tiêu hao 2 AP để kích hoạt. Bạn tự phá hủy 1 khiên Glucose của chính mình. Đổi lại, bạn nhận ngay lập tức 3 AP trong lượt này (tạo lượng sát thương bùng nổ). Đánh đổi: Ở lượt tiếp theo của bạn, giới hạn AP tối đa bị trừ đi 1.",
                       "ribbon":  "Enzyme - Hệ Glucid",
                       "ap":  2,
                       "fee":  0,
@@ -51,10 +51,10 @@ window.MET4_DATA = {
                       "color":  "Vàng",
                       "faction":  "Người chơi",
                       "image":  "card_pfk1.jpg",
-                      "stats":  "Phá 1 Khiên Glucose; AP tức thời: +4; Lượt sau Max AP: -1",
-                      "qty":  2,
+                      "stats":  "Phá 1 Khiên Glucose; AP tức thời: +3; Lượt sau Max AP: -1",
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: +4→+3 AP; 2→1 bản"
                   },
                   {
                       "code":  "M4-04",
@@ -88,9 +88,9 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_glycogen.jpg",
                       "stats":  "Bỏ 2 Glucose trên tay; Siêu Khiên: độ bền 3; Vỡ: Hoàn 1 Glucose",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-06",
@@ -151,7 +151,7 @@ window.MET4_DATA = {
                       "fullName":  "LPL - Lipoprotein Lipase (Vàng)",
                       "name":  "LPL - Lipoprotein Lipase",
                       "lore":  "Thủy phân triglycerid thành acid béo tự do đưa vào tế bào.",
-                      "effect":  "Tiêu hao 1 AP. Người chơi chọn 1 khiên Triglycerid (hoặc Axit Béo) của bản thân đang có trên bàn và tự phá hủy nó. Đổi lại, người chơi được cộng ngay 3 AP vào quỹ hành động của mình (Vay nóng năng lượng).",
+                      "effect":  "Tiêu hao 1 AP. Người chơi chọn 1 khiên Triglycerid (hoặc Axit Béo) của bản thân đang có trên bàn và tự phá hủy nó. Đổi lại, người chơi được cộng ngay 2 AP vào quỹ hành động của mình (Vay nóng năng lượng).",
                       "ribbon":  "Enzyme - Hệ Lipid",
                       "ap":  1,
                       "fee":  0,
@@ -159,10 +159,10 @@ window.MET4_DATA = {
                       "color":  "Vàng",
                       "faction":  "Người chơi",
                       "image":  "card_lpl.jpg",
-                      "stats":  "Phá 1 Khiên Lipid trên bàn; AP tức thời: +3",
-                      "qty":  2,
+                      "stats":  "Phá 1 Khiên Lipid trên bàn; AP tức thời: +2",
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: +3→+2 AP; 2→1 bản"
                   },
                   {
                       "code":  "M4-11",
@@ -304,9 +304,9 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_alpha_keto_acid.jpg",
                       "stats":  "Joker: Khiên Glucid HOẶC Khiên Lipid HOẶC Bỏ mộ: AP +2",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-19",
@@ -322,9 +322,9 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_pyruvate.jpg",
                       "stats":  "Rút bài: +2; Chuyển 1 Khiên sang ô phân hệ khác",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-20",
@@ -340,9 +340,9 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_albumin.jpg",
                       "stats":  "Gắn 1 thẻ Xanh: Miễn nhiễm phá hủy, loại bỏ, đánh cắp",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-21",
@@ -376,9 +376,9 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_prpp.jpg",
                       "stats":  "Nội tại: Giảm -1 AP kích hoạt mọi thẻ Vàng DNA",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-23",
@@ -466,9 +466,9 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_inosine.jpg",
                       "stats":  "Khiên tạm: Bị đánh Đỏ -\u003e Không mất HP, Đối thủ mất 1 AP",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-28",
@@ -484,9 +484,9 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_rna_primer.jpg",
                       "stats":  "Mồi nhử: Thẻ Vàng tiếp theo không thể bị phản đòn/chặn",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-29",
@@ -556,16 +556,16 @@ window.MET4_DATA = {
                       "faction":  "Người chơi",
                       "image":  "card_glucagon.jpg",
                       "stats":  "Phá 1 Khiên Lipid trên bàn; AP tức thời: +2",
-                      "qty":  2,
+                      "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→1 bản"
                   },
                   {
                       "code":  "M4-34",
                       "fullName":  "Cortisol (Hormone)",
                       "name":  "Cortisol",
                       "lore":  "Hormone stress, dị hóa sinh năng lượng mạnh nhưng hao mòn.",
-                      "effect":  "Miễn phí AP kích hoạt. Đánh đổi sức khỏe lấy bạo lực: Người chơi nhận ngay 3 AP vào quỹ hành động để có thể tung ra một chuỗi combo thẻ bài liên hoàn. Tuy nhiên, cái giá phải trả của stress mạn tính là nạn nhân sẽ tự động bị trừ 1 HP vào cuối lượt đi đó.",
+                      "effect":  "Miễn phí AP kích hoạt. Đánh đổi sức khỏe lấy bạo lực: Người chơi nhận ngay 2 AP vào quỹ hành động để có thể tung ra một chuỗi combo thẻ bài liên hoàn. Tuy nhiên, cái giá phải trả của stress mạn tính là nạn nhân sẽ tự động bị trừ 1 HP vào cuối lượt đi đó.",
                       "ribbon":  "Lệnh Bài - Nội Tiết",
                       "ap":  0,
                       "fee":  0,
@@ -573,10 +573,10 @@ window.MET4_DATA = {
                       "color":  "Vàng (Hormone)",
                       "faction":  "Người chơi",
                       "image":  "card_cortisol.jpg",
-                      "stats":  "AP tức thời: +3; Cuối lượt tự trừ HP: -1",
+                      "stats":  "AP tức thời: +2; Cuối lượt tự trừ HP: -1",
                       "qty":  1,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: +3→+2 AP"
                   },
                   {
                       "code":  "M4-35",
@@ -591,10 +591,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_ethanol.jpg",
-                      "stats":  "Trạng thái Choáng: Lượt sau đối thủ đánh ngẫu nhiên 1 lá",
-                      "qty":  1,
+                      "stats":  "ST: 1; Say: lượt sau -1 AP và bỏ 1 lá ngẫu nhiên",
+                      "qty":  2,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: +1 ST; 1→2 bản"
                   },
                   {
                       "code":  "M4-36",
@@ -609,10 +609,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_mang_xo_vua_ldl.jpg",
-                      "stats":  "Khóa -1 Max AP của đối thủ đến khi dùng Lipase giải tỏa",
+                      "stats":  "ST: 1; Khóa -1 Max AP của đối thủ đến khi dùng Lipase giải tỏa",
                       "qty":  2,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: +1 ST"
                   },
                   {
                       "code":  "M4-37",
@@ -627,10 +627,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_acid_uric.jpg",
-                      "stats":  "Đạn xuyên giáp: Bỏ qua khiên, ST trực tiếp -1 HP",
-                      "qty":  2,
+                      "stats":  "Đạn xuyên giáp: Bỏ qua khiên, ST trực tiếp -2 HP",
+                      "qty":  3,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→3 bản"
                   },
                   {
                       "code":  "M4-38",
@@ -645,10 +645,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_amoniac.jpg",
-                      "stats":  "Gây ST: 1 (Bị hóa giải bởi Chu trình Ure)",
-                      "qty":  2,
+                      "stats":  "Gây ST: 2 (Bị hóa giải bởi Chu trình Ure)",
+                      "qty":  3,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: 2→3 bản"
                   },
                   {
                       "code":  "M4-39",
@@ -663,10 +663,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_ros.jpg",
-                      "stats":  "Phá hủy 2 Khiên Xanh lá ngẫu nhiên của mục tiêu",
+                      "stats":  "Phá hủy 2 Khiên Xanh lá ngẫu nhiên của mục tiêu; Không có Khiên: ST 2",
                       "qty":  2,
                       "qr":  "",
-                      "note":  "Đã bỏ tham chiếu thẻ ngoài bảng"
+                      "note":  "Balance v1.1: không Khiên 1→2 ST"
                   },
                   {
                       "code":  "M4-40",
@@ -681,10 +681,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_malonyl_coa.jpg",
-                      "stats":  "Khóa đốt Khiên Lipid đổi AP; Phí gỡ bỏ: 2 AP",
-                      "qty":  1,
+                      "stats":  "ST: 1; Khóa đốt Khiên Lipid đổi AP; Phí gỡ bỏ: 2 AP",
+                      "qty":  2,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: +1 ST; 1→2 bản"
                   },
                   {
                       "code":  "M4-41",
@@ -699,10 +699,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_bilirubin.jpg",
-                      "stats":  "Trầm cảm: Giảm -1 tay bài tối đa; Phe Thần Kinh: ST x2",
-                      "qty":  1,
+                      "stats":  "ST: 2; Trầm cảm: Giảm -1 tay bài tối đa; Phe Thần Kinh: ST x2",
+                      "qty":  2,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: ST 1→2; 1→2 bản"
                   },
                   {
                       "code":  "M4-42",
@@ -735,10 +735,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_ion_h.jpg",
-                      "stats":  "Tê liệt: Tăng +1 AP kích hoạt mọi Thẻ Vàng của mục tiêu",
+                      "stats":  "ST: 2; Tê liệt: Tăng +1 AP kích hoạt mọi Thẻ Vàng của mục tiêu",
                       "qty":  2,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: ST 1→2"
                   },
                   {
                       "code":  "M4-44",
@@ -753,10 +753,10 @@ window.MET4_DATA = {
                       "color":  "Đỏ",
                       "faction":  "Boss",
                       "image":  "card_methylmalonyl_coa.jpg",
-                      "stats":  "Khóa toàn bộ tương tác Enzyme Lipid; Phí gỡ bỏ: 2 AP",
-                      "qty":  1,
+                      "stats":  "ST: 2; Khóa toàn bộ tương tác Enzyme Lipid; Phí gỡ bỏ: 2 AP",
+                      "qty":  2,
                       "qr":  "",
-                      "note":  ""
+                      "note":  "Balance v1.1: ST 1→2; 1→2 bản"
                   },
                   {
                       "code":  "M4-45",
@@ -919,6 +919,96 @@ window.MET4_DATA = {
                       "qty":  2,
                       "qr":  "",
                       "note":  "Bổ sung từ ảnh thẻ"
+                  },
+                  {
+                      "code":  "M4-54",
+                      "fullName":  "Bão Gốc Tự Do (Đỏ)",
+                      "name":  "Bão Gốc Tự Do",
+                      "lore":  "Chuỗi phản ứng dây chuyền của gốc hydroxyl •OH và superoxid, peroxy hóa hàng loạt màng tế bào và DNA.",
+                      "effect":  "Tiêu hao 4 AP. Thẻ hủy diệt: phá 2 Khiên chưa được bảo hộ của đối thủ rồi gây 2 sát thương xuyên giáp thẳng vào HP. Khiên chống oxy hóa (G6PD) hấp thụ cơn bão: Khiên đó vỡ, các Khiên khác an toàn và sát thương xuyên giảm 1.",
+                      "ribbon":  "Vũ Khí Hạng Nặng - Độc Tố",
+                      "ap":  4,
+                      "fee":  0,
+                      "system":  "Độc tố",
+                      "color":  "Đỏ",
+                      "faction":  "Boss",
+                      "image":  "card_bao_goc_tu_do.jpg",
+                      "stats":  "Phá 2 Khiên + ST xuyên giáp 2; Khiên chống oxy hóa: chỉ vỡ Khiên đó và ST -1",
+                      "qty":  1,
+                      "qr":  "",
+                      "note":  "Balance v1.1: thẻ mới — cửa xả AP"
+                  },
+                  {
+                      "code":  "M4-55",
+                      "fullName":  "Ức chế Chuỗi Hô hấp (Đỏ)",
+                      "name":  "Ức chế Chuỗi Hô hấp",
+                      "lore":  "Cyanid, CO, rotenon khóa phức hợp I/IV của chuỗi truyền điện tử — ty thể ngừng tạo ATP.",
+                      "effect":  "Tiêu hao 5 AP. Cắt nguồn năng lượng: gây 3 sát thương xuyên giáp vào HP đối thủ và khiến đối thủ mất 2 AP ở lượt kế tiếp (ty thể tê liệt).",
+                      "ribbon":  "Vũ Khí Hạng Nặng - Độc Tố",
+                      "ap":  5,
+                      "fee":  0,
+                      "system":  "Độc tố",
+                      "color":  "Đỏ",
+                      "faction":  "Boss",
+                      "image":  "card_uc_che_chuoi_ho_hap.jpg",
+                      "stats":  "ST xuyên giáp 3; Đối thủ lượt sau -2 AP",
+                      "qty":  1,
+                      "qr":  "",
+                      "note":  "Balance v1.1: thẻ mới — cửa xả AP"
+                  },
+                  {
+                      "code":  "M4-56",
+                      "fullName":  "Toan Lactic Cấp (Đỏ)",
+                      "name":  "Toan Lactic Cấp",
+                      "lore":  "Lactat tích tụ ồ ạt khi tế bào phải hô hấp kỵ khí, pH máu tụt nhanh (nhiễm toan chuyển hóa).",
+                      "effect":  "Tiêu hao 4 AP. Đòn nặng lan tỏa: gây 4 sát thương — mỗi Khiên chỉ đỡ được đúng số độ bền còn lại của nó, phần dư đâm thẳng vào HP. Đối thủ bỏ 1 lá ngẫu nhiên trên tay.",
+                      "ribbon":  "Vũ Khí Hạng Nặng - Độc Tố",
+                      "ap":  4,
+                      "fee":  0,
+                      "system":  "Độc tố",
+                      "color":  "Đỏ",
+                      "faction":  "Boss",
+                      "image":  "card_toan_lactic_cap.jpg",
+                      "stats":  "Đòn nặng 4 ST (Khiên đỡ theo độ bền); Đối thủ bỏ 1 lá",
+                      "qty":  1,
+                      "qr":  "",
+                      "note":  "Balance v1.1: thẻ mới — cửa xả AP"
+                  },
+                  {
+                      "code":  "M4-57",
+                      "fullName":  "Xung kích Cytokine (Đỏ)",
+                      "name":  "Xung kích Cytokine",
+                      "lore":  "Bão cytokine (IL-6, TNF-α): phản ứng viêm toàn thân mất kiểm soát, tấn công chính mô của cơ thể.",
+                      "effect":  "Tiêu hao 6 AP. Đòn kết liễu: gây 5 sát thương lan tỏa (mỗi Khiên đỡ theo độ bền còn lại, phần dư vào HP) và đối thủ mất 1 AP ở lượt kế tiếp.",
+                      "ribbon":  "Vũ Khí Hạng Nặng - Độc Tố",
+                      "ap":  6,
+                      "fee":  0,
+                      "system":  "Độc tố",
+                      "color":  "Đỏ",
+                      "faction":  "Boss",
+                      "image":  "card_xung_kich_cytokine.jpg",
+                      "stats":  "Đòn nặng 5 ST (Khiên đỡ theo độ bền); Đối thủ lượt sau -1 AP",
+                      "qty":  1,
+                      "qr":  "",
+                      "note":  "Balance v1.1: thẻ mới — cửa xả AP"
+                  },
+                  {
+                      "code":  "M4-58",
+                      "fullName":  "Peroxy hóa Lipid Màng (Đỏ)",
+                      "name":  "Peroxy hóa Lipid Màng",
+                      "lore":  "Gốc tự do bẻ gãy acid béo không no trong phospholipid màng, sinh malondialdehyd — màng tế bào rách nát.",
+                      "effect":  "Tiêu hao 4 AP. Đốt cháy màng: phá toàn bộ Khiên Lipid chưa được bảo hộ của đối thủ, sau đó gây 2 sát thương xuyên giáp, cộng thêm 1 cho mỗi Khiên Lipid đã phá.",
+                      "ribbon":  "Vũ Khí Hạng Nặng - Độc Tố",
+                      "ap":  4,
+                      "fee":  0,
+                      "system":  "Độc tố",
+                      "color":  "Đỏ",
+                      "faction":  "Boss",
+                      "image":  "card_peroxy_hoa_lipid.jpg",
+                      "stats":  "Phá mọi Khiên Lipid; ST xuyên giáp 2 + 1 mỗi Khiên phá",
+                      "qty":  1,
+                      "qr":  "",
+                      "note":  "Balance v1.1: thẻ mới — cửa xả AP"
                   }
               ],
     "cells":  [
@@ -1027,5 +1117,5 @@ window.MET4_DATA = {
                        "note":  ""
                    }
                ],
-    "builtAt":  "2026-11-25 17:38"
+    "builtAt":  "2026-12-01 23:28"
 };

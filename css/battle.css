@@ -673,3 +673,34 @@ body.mode-online .turn-banner { width: 330px; }
 .ol-save .ic { width: 15px; height: 15px; }
 .ol-save.ok { color: var(--mint); }
 @media (prefers-reduced-motion: reduce) { .wl-dots i, .oc-spin, .tt.low .tt-sec { animation: none; } }
+
+/* ===== Balance v1.1 · Quá tải (Overcharge) ===== */
+/* Lá đủ điều kiện Quá tải: viền điện vàng nhấp nháy nhẹ ở góc */
+.hc.oc-ready::after { content: '⚡'; position: absolute; right: 4px; bottom: 30px; z-index: 2; font-size: 15px; line-height: 1; filter: drop-shadow(0 0 4px #ffd54a); opacity: .85; pointer-events: none; }
+/* Lá đang nạp Quá tải: phát sáng điện vàng–trắng, rung nhẹ */
+.hc.oc { --lift: -40px; z-index: 4; filter: none; animation: ocJitter .12s steps(2) infinite; }
+.hc.oc img { border-color: #ffe27a !important; box-shadow: 0 0 0 2px rgba(255, 226, 122, .9), 0 0 22px 6px rgba(255, 200, 40, .85), 0 0 48px 14px rgba(255, 120, 40, .45) !important; animation: ocGlow .5s ease-in-out infinite alternate; }
+.hc.oc .hc-atk { background: linear-gradient(180deg, #fff3b0, #ffb21e); color: #3d1600; box-shadow: 0 0 12px rgba(255, 200, 40, .9); }
+@keyframes ocGlow { from { filter: brightness(1.05) saturate(1.1); } to { filter: brightness(1.35) saturate(1.4); } }
+@keyframes ocJitter { 0% { translate: 0 0; } 100% { translate: .6px -.6px; } }
+.btn-oc { color: #2b1200; font-weight: 800; background: linear-gradient(180deg, #fff1a8, #ffb21e 60%, #ff7a1a); box-shadow: 0 0 14px rgba(255, 190, 40, .6); }
+.pop .oc-toggle { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-height: 46px; margin: 0 0 10px; padding: 6px 12px; text-align: left; font-weight: 800; font-size: 15px;
+  color: #ffe27a; background: rgba(255, 190, 40, .08); border: 1px dashed rgba(255, 210, 80, .6); border-radius: 10px; }
+.pop .oc-toggle small { font-weight: 600; font-size: 12.5px; color: var(--text-2); }
+.pop .oc-toggle.on { color: #2b1200; border-style: solid; background: linear-gradient(180deg, #fff1a8, #ffb21e); box-shadow: 0 0 18px rgba(255, 190, 40, .7); }
+.pop .oc-toggle.on small { color: #4a2600; }
+.pop .oc-toggle:disabled { opacity: .45; }
+.pop p.oc-why { margin-top: -6px; font-size: 12.5px; }
+.pop.oc-on { border-color: #ffd54a; box-shadow: 0 0 26px rgba(255, 190, 40, .45), 0 16px 40px rgba(0, 0, 0, .7); }
+.pop .pop-atk { color: #ff9aa5; font-size: .85em; }
+.pop.oc-on .pop-atk { color: #ffe27a; }
+.z-oc { color: #ffe27a; }
+/* Hologram khi đòn Quá tải: vầng sáng điện vàng, ảnh thẻ chói, chữ chú thích vàng */
+.flash.overcharge { --hc: 255, 196, 40; }
+.flash.overcharge .holo-art { filter: drop-shadow(0 0 18px rgba(255, 210, 60, .95)) drop-shadow(0 0 46px rgba(255, 120, 30, .7)) brightness(1.25); }
+.flash.overcharge .holo-scene::before { content: ''; position: absolute; left: 50%; top: 40%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 240, 160, .55), rgba(255, 170, 30, .25) 40%, transparent 70%); animation: ocBurst .6s ease-out both; }
+.flash.overcharge .flash-cap { color: #2b1200; background: linear-gradient(180deg, #fff1a8, #ffb21e); border-color: #fff3b0; box-shadow: 0 0 26px rgba(255, 190, 40, .8); }
+@keyframes ocBurst { from { transform: scale(.3); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1.15); opacity: .85; } }
+.bfx-reflect { color: #ffe27a; }
+@media (prefers-reduced-motion: reduce) { .hc.oc, .hc.oc img, .flash.overcharge .holo-scene::before { animation: none; } }
